@@ -1,0 +1,44 @@
+# Engenharia reversa e estudo — Estoque Rastreável
+
+## Objetivo e fluxo
+
+Movimentos, reservas e estoque por localização. EstoqueService mantém os movimentos básicos. CatalogoProdutos e EstoqueLocalizado introduzem metadados e localização com histórico de eventos.
+
+**Tecnologias identificadas** · Java.
+
+**Revisão de referência** · `d4c654759f5d`.
+
+## Mapa do código
+
+| Caminho | Papel de leitura | Símbolos selecionados |
+| --- | --- | --- |
+| [src/main/java/br/junior/estoque/CatalogoProdutos.java](../src/main/java/br/junior/estoque/CatalogoProdutos.java) | Implementação | `CatalogoProdutos`, `Unidade`, `Produto`, `Fornecedor`, `AlteracaoCatalogo`, `auditar`, `precisaRepor`, `quantidadeSugerida`, `validarCodigo` |
+| [src/main/java/br/junior/estoque/EstoqueLocalizado.java](../src/main/java/br/junior/estoque/EstoqueLocalizado.java) | Implementação | `EstoqueLocalizado`, `Local`, `Posicao`, `EstadoReserva`, `Reserva`, `TipoEvento`, `Evento`, `Chave`, `exigirQuantidade` |
+| [src/main/java/br/junior/estoque/EstoqueService.java](../src/main/java/br/junior/estoque/EstoqueService.java) | Implementação | `EstoqueService`, `movimentar`, `registrarEntrada`, `registrarSaida`, `saldo`, `historico` |
+| [src/main/java/br/junior/estoque/LotesValidade.java](../src/main/java/br/junior/estoque/LotesValidade.java) | Implementação | `LotesValidade`, `Lote`, `ConsumoLote`, `Chave`, `vencido`, `venceAte`, `hoje`, `chave`, `receber` |
+| [src/main/java/br/junior/estoque/Movimentacao.java](../src/main/java/br/junior/estoque/Movimentacao.java) | Implementação | `Movimentacao`, `TipoMovimento` |
+| [src/main/java/br/junior/estoque/RelatoriosEstoque.java](../src/main/java/br/junior/estoque/RelatoriosEstoque.java) | Implementação | `RelatoriosEstoque`, `Reposicao`, `Resumo`, `resumo`, `sugestoesReposicao`, `posicoesCriticas`, `csv`, `exportarPosicoesCsv`, `exportarEventosCsv` |
+
+## Configuração e referências
+
+Ambiente e dependências: [pom.xml](../pom.xml).
+
+Referências existentes: [docs/GUIA_DE_VALIDACAO.md](GUIA_DE_VALIDACAO.md).
+
+## Roteiro de estudo e desenvolvimento
+
+1. Comece pelo fluxo descrito acima e localize seus pontos de entrada no mapa. Acompanhe uma entrada válida até a transformação ou a resposta.
+2. Abra um teste relacionado ao fluxo e descreva qual regra ele protege. Compare o tratamento esperado para entradas válidas, inválidas e nos limites.
+3. Ao adicionar uma regra, determine qual módulo controla o dado e cubra o caso nesse nível. Em seguida, confira o efeito no comando, na API ou na interface de entrada.
+
+**Pergunta de entrevista**
+
+Qual invariante deve ligar saldo físico, quantidade reservada e estoque disponível?
+
+## Testes versionados
+
+Arquivos para começar a leitura dos cenários de teste: [src/test/java/br/junior/estoque/CatalogoProdutosTest.java](../src/test/java/br/junior/estoque/CatalogoProdutosTest.java), [src/test/java/br/junior/estoque/EstoqueLocalizadoTest.java](../src/test/java/br/junior/estoque/EstoqueLocalizadoTest.java), [src/test/java/br/junior/estoque/EstoqueServiceConcorrenciaTest.java](../src/test/java/br/junior/estoque/EstoqueServiceConcorrenciaTest.java), [src/test/java/br/junior/estoque/EstoqueServiceTest.java](../src/test/java/br/junior/estoque/EstoqueServiceTest.java), [src/test/java/br/junior/estoque/LotesValidadeTest.java](../src/test/java/br/junior/estoque/LotesValidadeTest.java), [src/test/java/br/junior/estoque/RelatoriosEstoqueTest.java](../src/test/java/br/junior/estoque/RelatoriosEstoqueTest.java).
+
+Os comandos e versões de runtime usados no CI ficam em [.github/workflows/ci.yml](../.github/workflows/ci.yml).
+
+[Voltar ao README](../README.md).

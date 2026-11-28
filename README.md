@@ -1,5 +1,7 @@
 # Estoque Rastreável
 
+**Navegação** · [Funcionalidades](#funcionalidades) · [Requisitos e execução](#requisitos-e-execução) · [Exemplo de uso](#exemplo-de-uso) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
+
 Biblioteca de domínio em **Java 17** para controlar entradas, saídas, produtos, fornecedores, depósitos, reservas, inventário, lotes com validade e relatórios.
 
 O serviço original `EstoqueService` e seu modelo `Movimentacao` foram preservados. As novas funcionalidades são módulos adicionais, sem dependências de runtime além do JDK.
@@ -81,3 +83,9 @@ Os exemplos usam dados fictícios. Não versionar credenciais ou dados pessoais.
 ## Documentação para manutenção
 
 O [guia de validação](docs/GUIA_DE_VALIDACAO.md) contém testes de regressão, pontos críticos e critérios para revisar a próxima alteração.
+
+## Código e roteiro de estudo
+
+Qual invariante deve ligar saldo físico, quantidade reservada e estoque disponível? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
+
+Mantido por [João Junior](https://github.com/juniordev830).
