@@ -101,9 +101,13 @@ public final class LotesValidade {
     public synchronized int disponivel(String sku, LocalDate data) {
         var produto = catalogo.obterProduto(sku);
         Objects.requireNonNull(data);
+        return Math.toIntExact(disponivelExato(produto.sku(), data));
+    }
+
+    private long disponivelExato(String sku, LocalDate data) {
         return lotes.values().stream()
-                .filter(l -> l.sku().equals(produto.sku()) && !l.vencido(data))
-                .mapToInt(Lote::saldo).sum();
+                .filter(l -> l.sku().equals(sku) && !l.vencido(data))
+                .mapToLong(Lote::saldo).sum();
     }
 
     public synchronized List<ConsumoLote> consumir(String sku, int quantidade,
@@ -112,7 +116,7 @@ public final class LotesValidade {
         var produto = catalogo.obterProduto(sku);
         var motivo = CatalogoProdutos.validarTexto(referencia, "Referência", 120);
         var data = hoje();
-        if (disponivel(produto.sku(), data) < quantidade)
+        if (disponivelExato(produto.sku(), data) < quantidade)
             throw new IllegalStateException("Lotes válidos insuficientes");
 
         var candidatos = listar(produto.sku(), false).stream()
@@ -163,7 +167,8 @@ public final class LotesValidade {
 
     public synchronized int saldoTotal(String sku) {
         var produto = catalogo.obterProduto(sku);
-        return lotes.values().stream().filter(l -> l.sku().equals(produto.sku()))
-                .mapToInt(Lote::saldo).sum();
+        var total = lotes.values().stream().filter(l -> l.sku().equals(produto.sku()))
+                .mapToLong(Lote::saldo).sum();
+        return Math.toIntExact(total);
     }
 }
