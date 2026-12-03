@@ -78,6 +78,28 @@ class LotesValidadeTest {
         assertEquals(8, lotes.saldoTotal("A"));
     }
 
+    @Test void consomeQuandoSaldoValidoUltrapassaIntSemPerderOrdem() {
+        lotes.receber("A", "L1", HOJE.plusDays(1), 2);
+        lotes.receber("A", "L2", HOJE.plusDays(5), Integer.MAX_VALUE);
+        var movimentos = lotes.consumir("A", 3, "PED");
+        assertEquals(java.util.List.of("L1", "L2"),
+                movimentos.stream().map(LotesValidade.ConsumoLote::numero).toList());
+        assertEquals(java.util.List.of(2, 1),
+                movimentos.stream().map(LotesValidade.ConsumoLote::quantidade).toList());
+        assertEquals(Integer.MAX_VALUE - 1, lotes.disponivel("A", HOJE));
+    }
+
+    @Test void consultasIntRejeitamTotaisForaDoLimiteEmVezDeRetornarNegativo() {
+        lotes.receber("A", "L1", HOJE, Integer.MAX_VALUE);
+        assertEquals(Integer.MAX_VALUE, lotes.saldoTotal("A"));
+        assertEquals(Integer.MAX_VALUE, lotes.disponivel("A", HOJE));
+        lotes.receber("A", "L2", HOJE.plusDays(2), 1);
+        assertThrows(ArithmeticException.class, () -> lotes.saldoTotal("A"));
+        assertThrows(ArithmeticException.class, () -> lotes.disponivel("A", HOJE));
+        assertEquals(1, lotes.disponivel("A", HOJE.plusDays(1)));
+        assertTrue(lotes.historico("A").isEmpty());
+    }
+
     @Test void consumoParcialMantemSaldo() {
         lotes.receber("A", "L1", HOJE.plusDays(5), 10);
         lotes.consumir("A", 3, "PED");
