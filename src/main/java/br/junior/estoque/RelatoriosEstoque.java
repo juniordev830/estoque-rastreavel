@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Objects;
 
@@ -48,10 +49,16 @@ public final class RelatoriosEstoque {
     }
 
     public List<Reposicao> sugestoesReposicao() {
+        var produtos = catalogo.listarProdutos(null, null, true);
+        if (produtos.isEmpty()) return List.of();
+
+        var skus = produtos.stream().map(CatalogoProdutos.Produto::sku)
+                .collect(Collectors.toSet());
+        var disponivelPorSku = estoque.disponivelPorSku(skus);
+
         var sugestoes = new ArrayList<Reposicao>();
-        for (var produto : catalogo.listarProdutos(null, null, true)) {
-            long disponivel = estoque.listarPosicoes(produto.sku()).stream()
-                    .mapToLong(EstoqueLocalizado.Posicao::disponivel).sum();
+        for (var produto : produtos) {
+            long disponivel = disponivelPorSku.getOrDefault(produto.sku(), 0L);
             if (disponivel >= produto.estoqueMinimo()) continue;
             long sugerido = Math.max(0, (long) produto.estoqueMaximo() - disponivel);
             sugestoes.add(new Reposicao(produto.sku(), produto.nome(),
