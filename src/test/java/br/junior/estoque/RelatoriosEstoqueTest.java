@@ -91,6 +91,32 @@ class RelatoriosEstoqueTest {
         assertEquals("B", relatorios.sugestoesReposicao().get(0).sku());
     }
 
+    @Test void reposicaoAgregaLocaisDescontaReservasEPreservaProdutosSemSaldo() {
+        catalogo.cadastrarProduto("C", "Monitor", "TI",
+                CatalogoProdutos.Unidade.UNIDADE, 3, 9, new BigDecimal("1.00"));
+        estoque.receber("A", "L1", 3, "NF");
+        estoque.receber("A", "L2", 4, "NF");
+        estoque.reservar("A", "L2", 3, "PED");
+        estoque.receber("B", "L1", 4, "NF");
+        catalogo.alterarAtivo("B", false);
+
+        var lista = relatorios.sugestoesReposicao();
+        assertEquals(2, lista.size());
+        assertEquals("A", lista.get(0).sku());
+        assertEquals(4, lista.get(0).disponivel());
+        assertEquals(16, lista.get(0).sugerido());
+        assertEquals("C", lista.get(1).sku());
+        assertEquals(0, lista.get(1).disponivel());
+        assertEquals(9, lista.get(1).sugerido());
+    }
+
+    @Test void somaDisponivelMaiorQueLimiteInteiroNaoGeraReposicao() {
+        estoque.receber("A", "L1", Integer.MAX_VALUE, "NF");
+        estoque.receber("A", "L2", Integer.MAX_VALUE, "NF");
+        estoque.receber("B", "L1", 2, "NF");
+        assertTrue(relatorios.sugestoesReposicao().isEmpty());
+    }
+
     @Test void posicoesCriticasConsideramDisponibilidade() {
         estoque.receber("A", "L1", 10, "NF");
         estoque.reservar("A", "L1", 8, "PED");

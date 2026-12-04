@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Set;
 
 public final class EstoqueLocalizado {
     public record Local(String codigo, String descricao, boolean ativo) {
@@ -247,6 +248,16 @@ public final class EstoqueLocalizado {
         registrar(TipoEvento.AJUSTE, chave, Math.abs(diferenca),
                 (diferenca > 0 ? "+" : "-") + motivo);
         return consultar(sku, local);
+    }
+
+    // Snapshot for reports: scan positions once without sorting or releasing the lock per SKU.
+    synchronized Map<String, Long> disponivelPorSku(Set<String> skus) {
+        var totais = new HashMap<String, Long>();
+        for (var chave : saldos.keySet()) {
+            if (skus.contains(chave.sku()))
+                totais.merge(chave.sku(), (long) disponivel(chave), Long::sum);
+        }
+        return totais;
     }
 
     public synchronized List<Posicao> listarPosicoes(String sku) {
