@@ -68,6 +68,36 @@ System.out.println(relatorios.exportarPosicoesCsv());
 
 Os dados permanecem **em memória** e desaparecem ao encerrar o processo. Não há banco de dados, API HTTP, autenticação, interface, multiempresa nem persistência. Os serviços sincronizam operações dentro de cada instância, mas não oferecem transações distribuídas entre módulos. O valor de estoque é uma estimativa baseada no custo cadastrado, não uma avaliação contábil completa.
 
+## Snapshot opcional em Oracle
+
+`SnapshotPosicaoOracle` guarda, por UUID, uma cópia de uma posição de
+estoque com SKU, depósito, quantidades e instante UTC com precisão de
+microssegundos. Não substitui o estoque em memória e não grava
+automaticamente. Para um teste completo em uma instância Oracle Free
+descartável, use Java 17, Maven, Docker, Bash e OpenSSL:
+
+```sh
+bash scripts/testar-oracle.sh
+```
+
+Para experimentar o adaptador em um **schema de estudo separado**, aplique
+`src/main/resources/oracle/snapshot-posicao.sql` uma vez e forneça uma
+conexão Oracle JDBC ao adaptador. O chamador controla a transação:
+
+```java
+var repo = new SnapshotPosicaoOracle();
+var id = java.util.UUID.randomUUID();
+repo.registrar(conexao, new SnapshotPosicaoOracle.Captura(
+        id, java.time.Instant.now(), estoque.consultar("MOUSE-01", "DEP")));
+var captura = repo.consultar(conexao, id);
+```
+
+O teste confirma leitura em outra conexão, rollback, ausência de
+sobrescrita e restrições do Oracle. O perfil de integração adiciona o
+driver apenas para testes; o build padrão não depende de Oracle.
+O banco da CI é descartável, sem dados reais ou implantação externa.
+Veja a [especificação](docs/specs/001-snapshot-oracle.md).
+
 ## Organização
 
 - `src/main/java/br/junior/estoque/EstoqueService.java` — domínio original.
