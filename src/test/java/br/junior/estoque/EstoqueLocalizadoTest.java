@@ -81,6 +81,21 @@ class EstoqueLocalizadoTest {
         assertEquals(1, estoque.historico(null, null).size());
     }
 
+    @Test void totaisIntNaoTransbordamAoSomarLocais() {
+        estoque.receber("A", "L1", Integer.MAX_VALUE, "NF-1");
+        estoque.receber("A", "L2", 2, "NF-2");
+        assertThrows(ArithmeticException.class, () -> estoque.saldoTotal("A"));
+        assertThrows(ArithmeticException.class, () -> estoque.disponivelTotal("A"));
+        assertEquals((long) Integer.MAX_VALUE + 2L, estoque.saldoTotalLong("A"));
+        assertEquals((long) Integer.MAX_VALUE + 2L, estoque.disponivelTotalLong("A"));
+
+        estoque.reservar("A", "L2", 2, "PED-1");
+        assertEquals(Integer.MAX_VALUE, estoque.disponivelTotal("A"));
+        assertEquals((long) Integer.MAX_VALUE, estoque.disponivelTotalLong("A"));
+        assertEquals(0L, estoque.saldoTotalLong("B"));
+        assertThrows(ArithmeticException.class, () -> estoque.saldoTotal("A"));
+    }
+
     @Test void retiraSaldoDisponivel() {
         estoque.receber("A", "L1", 10, "NF");
         var posicao = estoque.retirar("A", "L1", 3, "PED");
