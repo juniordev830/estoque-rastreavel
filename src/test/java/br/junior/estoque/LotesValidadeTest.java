@@ -6,7 +6,10 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -76,6 +79,60 @@ class LotesValidadeTest {
         assertEquals("L2", movimentos.get(1).numero());
         assertEquals(2, movimentos.get(1).quantidade());
         assertEquals(8, lotes.saldoTotal("A"));
+    }
+
+    @Test void planejaSeparacaoFefoSemAlterarSaldoOuHistorico() {
+        lotes.receber("A", "L2", HOJE, 4);
+        lotes.receber("A", "L1", HOJE, 3);
+        lotes.receber("A", "L3", HOJE.plusDays(1), 8);
+        lotes.receber("A", "L0", HOJE, 1);
+        lotes.consumir("A", 1, "PREPARACAO");
+        var historico = lotes.historico("A");
+
+        var plano = lotes.planejarConsumo("a", 5);
+        assertEquals(List.of(
+                new LotesValidade.SeparacaoLote("L1", HOJE, 3),
+                new LotesValidade.SeparacaoLote("L2", HOJE, 2)), plano);
+        assertEquals(historico, lotes.historico("A"));
+        assertEquals(15, lotes.saldoTotal("A"));
+        assertThrows(UnsupportedOperationException.class, plano::clear);
+
+        var consumos = lotes.consumir("A", 5, "PED");
+        assertEquals(plano.stream().map(LotesValidade.SeparacaoLote::numero).toList(),
+                consumos.stream().map(LotesValidade.ConsumoLote::numero).toList());
+        assertEquals(plano.stream().map(LotesValidade.SeparacaoLote::quantidade).toList(),
+                consumos.stream().map(LotesValidade.ConsumoLote::quantidade).toList());
+        assertEquals(3, plano.get(0).quantidade());
+    }
+
+    @Test void planoIgnoraLotesVencidosEDeOutrosProdutos() {
+        catalogo.cadastrarProduto("B", "Outro item", "Alimentos",
+                CatalogoProdutos.Unidade.UNIDADE, 1, 2, BigDecimal.ONE);
+        var instante = new AtomicReference<>(CLOCK.instant());
+        var relogio = new Clock() {
+            @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(ZoneId zona) { return Clock.fixed(instant(), zona); }
+            @Override public Instant instant() { return instante.get(); }
+        };
+        var agenda = new LotesValidade(catalogo, relogio);
+        agenda.receber("A", "VENCIDO", HOJE, 5);
+        agenda.receber("A", "VALIDO", HOJE.plusDays(1), 2);
+        agenda.receber("B", "OUTRO", HOJE.plusDays(1), 5);
+
+        instante.set(CLOCK.instant().plusSeconds(86_400));
+        assertEquals(List.of(new LotesValidade.SeparacaoLote("VALIDO", HOJE.plusDays(1), 2)),
+                agenda.planejarConsumo("A", 2));
+        assertThrows(IllegalStateException.class, () -> agenda.planejarConsumo("A", 3));
+        assertEquals(5, agenda.obter("A", "VENCIDO").saldo());
+        assertEquals(5, agenda.obter("B", "OUTRO").saldo());
+    }
+
+    @Test void planoInsuficienteNaoCriaSeparacaoParcial() {
+        lotes.receber("A", "L1", HOJE, 3);
+        assertThrows(IllegalArgumentException.class, () -> lotes.planejarConsumo("A", 0));
+        assertThrows(IllegalStateException.class, () -> lotes.planejarConsumo("A", 4));
+        assertEquals(3, lotes.saldoTotal("A"));
+        assertTrue(lotes.historico("A").isEmpty());
     }
 
     @Test void consomeQuandoSaldoValidoUltrapassaIntSemPerderOrdem() {

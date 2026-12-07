@@ -58,6 +58,9 @@ System.out.println(relatorios.exportarPosicoesCsv());
 - Ajustes de inventário não podem reduzir o saldo abaixo das reservas ativas.
 - Entradas em produtos e depósitos inativos são bloqueadas.
 - O consumo de lotes usa validade crescente e rejeita retirada acima do saldo válido.
+  Use `planejarConsumo(sku, quantidade)` para conferir quais lotes seriam
+  separados, sem baixar saldo nem registrar saída. O plano não é uma reserva
+  e pode mudar antes da retirada. Veja os [critérios da prévia FEFO](docs/specs/002-prever-separacao-fefo.md).
 - Exportações CSV colocam campos entre aspas, duplicam aspas internas e mitigam fórmulas.
 - Eventos e snapshots retornados são imutáveis para os consumidores.
 - Custos são decimais (`BigDecimal`), evitando arredondamento binário.
