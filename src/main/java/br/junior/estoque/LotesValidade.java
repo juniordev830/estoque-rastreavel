@@ -38,6 +38,14 @@ public final class LotesValidade {
         }
     }
 
+    public record SeparacaoLote(String numero, LocalDate validade, int quantidade) {
+        public SeparacaoLote {
+            Objects.requireNonNull(numero);
+            Objects.requireNonNull(validade);
+            if (quantidade <= 0) throw new IllegalArgumentException("Quantidade inválida");
+        }
+    }
+
     private record Chave(String sku, String numero) { }
 
     private final CatalogoProdutos catalogo;
@@ -110,29 +118,41 @@ public final class LotesValidade {
                 .mapToLong(Lote::saldo).sum();
     }
 
+    /** Prevê a separação no estado atual, sem reservar nem baixar saldo. */
+    public synchronized List<SeparacaoLote> planejarConsumo(String sku, int quantidade) {
+        if (quantidade <= 0) throw new IllegalArgumentException("Quantidade inválida");
+        var produto = catalogo.obterProduto(sku);
+        return montarSeparacao(produto.sku(), quantidade, hoje());
+    }
+
+    private List<SeparacaoLote> montarSeparacao(String sku, int quantidade, LocalDate data) {
+        var candidatos = listar(sku, false);
+        int restante = quantidade;
+        var plano = new ArrayList<SeparacaoLote>();
+        for (var lote : candidatos) {
+            if (lote.vencido(data)) continue;
+            int retirado = Math.min(restante, lote.saldo());
+            plano.add(new SeparacaoLote(lote.numero(), lote.validade(), retirado));
+            restante -= retirado;
+            if (restante == 0) return List.copyOf(plano);
+        }
+        throw new IllegalStateException("Lotes válidos insuficientes");
+    }
+
     public synchronized List<ConsumoLote> consumir(String sku, int quantidade,
             String referencia) {
         if (quantidade <= 0) throw new IllegalArgumentException("Quantidade inválida");
         var produto = catalogo.obterProduto(sku);
         var motivo = CatalogoProdutos.validarTexto(referencia, "Referência", 120);
-        var data = hoje();
-        if (disponivelExato(produto.sku(), data) < quantidade)
-            throw new IllegalStateException("Lotes válidos insuficientes");
-
-        var candidatos = listar(produto.sku(), false).stream()
-                .filter(l -> !l.vencido(data)).toList();
-        int restante = quantidade;
+        var plano = montarSeparacao(produto.sku(), quantidade, hoje());
         var feitos = new ArrayList<ConsumoLote>();
-        for (var lote : candidatos) {
-            if (restante == 0) break;
-            int retirado = Math.min(restante, lote.saldo());
-            if (retirado == 0) continue;
-            var chave = new Chave(lote.sku(), lote.numero());
+        for (var item : plano) {
+            var chave = new Chave(produto.sku(), item.numero());
+            var lote = lotes.get(chave);
             lotes.put(chave, new Lote(lote.sku(), lote.numero(), lote.validade(),
-                    lote.recebido(), lote.saldo() - retirado, lote.recebidoEm()));
+                    lote.recebido(), lote.saldo() - item.quantidade(), lote.recebidoEm()));
             feitos.add(new ConsumoLote(lote.sku(), lote.numero(),
-                    retirado, clock.instant(), motivo));
-            restante -= retirado;
+                    item.quantidade(), clock.instant(), motivo));
         }
         consumos.addAll(feitos);
         return List.copyOf(feitos);
