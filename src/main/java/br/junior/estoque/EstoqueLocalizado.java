@@ -292,15 +292,27 @@ public final class EstoqueLocalizado {
                 .toList();
     }
 
+    /** Consulta legada: lança ArithmeticException se o total não cabe em int. */
     public synchronized int saldoTotal(String sku) {
-        var produto = catalogo.obterProduto(sku);
-        return saldos.entrySet().stream().filter(e -> e.getKey().sku().equals(produto.sku()))
-                .mapToInt(Map.Entry::getValue).sum();
+        return Math.toIntExact(saldoTotalLong(sku));
     }
 
+    /** Consulta legada: lança ArithmeticException se o total não cabe em int. */
     public synchronized int disponivelTotal(String sku) {
+        return Math.toIntExact(disponivelTotalLong(sku));
+    }
+
+    /** Soma o saldo físico de todos os locais sem reduzir o resultado a int. */
+    public synchronized long saldoTotalLong(String sku) {
+        var produto = catalogo.obterProduto(sku);
+        return saldos.entrySet().stream().filter(e -> e.getKey().sku().equals(produto.sku()))
+                .mapToLong(Map.Entry::getValue).sum();
+    }
+
+    /** Soma o saldo livre, descontando as reservas ativas. */
+    public synchronized long disponivelTotalLong(String sku) {
         var produto = catalogo.obterProduto(sku);
         return saldos.keySet().stream().filter(c -> c.sku().equals(produto.sku()))
-                .mapToInt(this::disponivel).sum();
+                .mapToLong(this::disponivel).sum();
     }
 }
