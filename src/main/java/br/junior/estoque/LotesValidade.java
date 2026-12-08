@@ -1,6 +1,7 @@
 package br.junior.estoque;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -43,6 +44,14 @@ public final class LotesValidade {
             Objects.requireNonNull(numero);
             Objects.requireNonNull(validade);
             if (quantidade <= 0) throw new IllegalArgumentException("Quantidade inválida");
+        }
+    }
+
+    public record PlanoConsumo(String sku, int quantidade, List<SeparacaoLote> separacoes) {
+        public PlanoConsumo {
+            Objects.requireNonNull(sku);
+            if (quantidade <= 0) throw new IllegalArgumentException("Quantidade inválida");
+            separacoes = List.copyOf(separacoes);
         }
     }
 
@@ -120,9 +129,14 @@ public final class LotesValidade {
 
     /** Prevê a separação no estado atual, sem reservar nem baixar saldo. */
     public synchronized List<SeparacaoLote> planejarConsumo(String sku, int quantidade) {
+        return preverConsumo(sku, quantidade).separacoes();
+    }
+
+    /** Vincula a separação ao SKU e à quantidade para uma possível confirmação. */
+    public synchronized PlanoConsumo preverConsumo(String sku, int quantidade) {
         if (quantidade <= 0) throw new IllegalArgumentException("Quantidade inválida");
         var produto = catalogo.obterProduto(sku);
-        return montarSeparacao(produto.sku(), quantidade, hoje());
+        return new PlanoConsumo(produto.sku(), quantidade, montarSeparacao(produto.sku(), quantidade, hoje()));
     }
 
     private List<SeparacaoLote> montarSeparacao(String sku, int quantidade, LocalDate data) {
@@ -144,15 +158,33 @@ public final class LotesValidade {
         if (quantidade <= 0) throw new IllegalArgumentException("Quantidade inválida");
         var produto = catalogo.obterProduto(sku);
         var motivo = CatalogoProdutos.validarTexto(referencia, "Referência", 120);
-        var plano = montarSeparacao(produto.sku(), quantidade, hoje());
+        var momento = clock.instant();
+        var plano = montarSeparacao(produto.sku(), quantidade, LocalDate.ofInstant(momento, ZoneOffset.UTC));
+        return registrarConsumo(produto.sku(), plano, momento, motivo);
+    }
+
+    /** Baixa apenas uma separação ainda idêntica. Não oferece idempotência. */
+    public synchronized List<ConsumoLote> confirmarConsumo(PlanoConsumo esperado, String referencia) {
+        Objects.requireNonNull(esperado, "Plano obrigatório");
+        var produto = catalogo.obterProduto(esperado.sku());
+        var motivo = CatalogoProdutos.validarTexto(referencia, "Referência", 120);
+        var momento = clock.instant();
+        var plano = montarSeparacao(produto.sku(), esperado.quantidade(), LocalDate.ofInstant(momento, ZoneOffset.UTC));
+        if (!plano.equals(esperado.separacoes()))
+            throw new IllegalStateException("Separação FEFO mudou; gere uma nova prévia");
+        return registrarConsumo(produto.sku(), plano, momento, motivo);
+    }
+
+    private List<ConsumoLote> registrarConsumo(String sku, List<SeparacaoLote> plano,
+            Instant momento, String motivo) {
         var feitos = new ArrayList<ConsumoLote>();
         for (var item : plano) {
-            var chave = new Chave(produto.sku(), item.numero());
+            var chave = new Chave(sku, item.numero());
             var lote = lotes.get(chave);
             lotes.put(chave, new Lote(lote.sku(), lote.numero(), lote.validade(),
                     lote.recebido(), lote.saldo() - item.quantidade(), lote.recebidoEm()));
             feitos.add(new ConsumoLote(lote.sku(), lote.numero(),
-                    item.quantidade(), clock.instant(), motivo));
+                    item.quantidade(), momento, motivo));
         }
         consumos.addAll(feitos);
         return List.copyOf(feitos);
