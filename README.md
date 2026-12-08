@@ -61,6 +61,11 @@ System.out.println(relatorios.exportarPosicoesCsv());
   Use `planejarConsumo(sku, quantidade)` para conferir quais lotes seriam
   separados, sem baixar saldo nem registrar saída. O plano não é uma reserva
   e pode mudar antes da retirada. Veja os [critérios da prévia FEFO](docs/specs/002-prever-separacao-fefo.md).
+  Se o operador precisar confirmar a separação exibida, use
+  `preverConsumo(sku, quantidade)` e passe o plano a
+  `confirmarConsumo(plano, referencia)`. Uma separação diferente não baixa
+  saldo. Cada plano só pode ser confirmado uma vez, na mesma instância
+  que o emitiu; ele não reserva lotes nem é persistido. Veja os [critérios de confirmação](docs/specs/003-confirmar-plano-fefo.md).
 - Exportações CSV colocam campos entre aspas, duplicam aspas internas e mitigam fórmulas.
 - Eventos e snapshots retornados são imutáveis para os consumidores.
 - Custos são decimais (`BigDecimal`), evitando arredondamento binário.

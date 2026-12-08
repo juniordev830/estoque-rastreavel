@@ -105,6 +105,75 @@ class LotesValidadeTest {
         assertEquals(3, plano.get(0).quantidade());
     }
 
+    @Test void confirmaExatamentePlanoImutavelQuandoSeparacaoNaoMuda() {
+        lotes.receber("A", "L1", HOJE, 3);
+        lotes.receber("A", "L2", HOJE.plusDays(2), 5);
+        var plano = lotes.preverConsumo("a", 4);
+        assertEquals("A", plano.sku());
+        assertEquals(4, plano.quantidade());
+        assertThrows(UnsupportedOperationException.class, plano.separacoes()::clear);
+        assertEquals(8, lotes.saldoTotal("A"));
+        assertTrue(lotes.historico("A").isEmpty());
+
+        // Novo saldo fora da separação não invalida a prévia.
+        lotes.receber("A", "L3", HOJE.plusDays(3), 20);
+        var consumos = lotes.confirmarConsumo(plano, "PED-FICTICIO");
+        assertEquals(List.of("L1", "L2"), consumos.stream().map(LotesValidade.ConsumoLote::numero).toList());
+        assertEquals(List.of(3, 1), consumos.stream().map(LotesValidade.ConsumoLote::quantidade).toList());
+        assertEquals(consumos, lotes.historico("A"));
+        assertEquals(24, lotes.saldoTotal("A"));
+    }
+
+    @Test void rejeitaPlanoQuandoChegaLoteDeValidadeMaisProximaSemMudarEstado() {
+        lotes.receber("A", "L2", HOJE.plusDays(2), 5);
+        var plano = lotes.preverConsumo("A", 4);
+        lotes.receber("A", "L1", HOJE, 5);
+        var saldos = lotes.listar("A", true);
+        assertThrows(IllegalStateException.class, () -> lotes.confirmarConsumo(plano, "PED-FICTICIO"));
+        assertEquals(saldos, lotes.listar("A", true));
+        assertTrue(lotes.historico("A").isEmpty());
+
+        var corrigido = lotes.preverConsumo("A", 4);
+        assertEquals("L1", lotes.confirmarConsumo(corrigido, "PED-FICTICIO").get(0).numero());
+        assertEquals(1, lotes.obter("A", "L1").saldo());
+        assertEquals(5, lotes.obter("A", "L2").saldo());
+        assertEquals(1, lotes.historico("A").size());
+    }
+
+    @Test void rejeitaConfirmacaoInsuficienteDepoisDeOutraRetirada() {
+        lotes.receber("A", "L1", HOJE, 5);
+        var plano = lotes.preverConsumo("A", 4);
+        lotes.consumir("A", 2, "OUTRA-RETIRADA");
+        var historico = lotes.historico("A");
+        assertThrows(IllegalStateException.class, () -> lotes.confirmarConsumo(plano, "PED-FICTICIO"));
+        assertEquals(3, lotes.saldoTotal("A"));
+        assertEquals(historico, lotes.historico("A"));
+    }
+
+    @Test void confirmaCadaPlanoUmaVezMesmoComSaldoSuficiente() {
+        lotes.receber("A", "L1", HOJE, 10);
+        var plano = lotes.preverConsumo("A", 2);
+        var consumos = lotes.confirmarConsumo(plano, "PED-FICTICIO");
+        assertThrows(IllegalStateException.class, () -> lotes.confirmarConsumo(plano, "REPETICAO"));
+        assertEquals(8, lotes.saldoTotal("A"));
+        assertEquals(consumos, lotes.historico("A"));
+        assertEquals(1, lotes.confirmarConsumo(lotes.preverConsumo("A", 2), "NOVO-PEDIDO").size());
+        assertEquals(6, lotes.saldoTotal("A"));
+    }
+
+    @Test void planoIdenticoDeOutraInstanciaNaoPodeSerConfirmado() {
+        lotes.receber("A", "L1", HOJE, 10);
+        var outroEstoque = new LotesValidade(catalogo, CLOCK);
+        outroEstoque.receber("A", "L1", HOJE, 10);
+        var plano = lotes.preverConsumo("A", 2);
+        assertThrows(IllegalArgumentException.class, () -> outroEstoque.confirmarConsumo(plano, "OUTRO"));
+        assertEquals(10, outroEstoque.saldoTotal("A"));
+        assertTrue(outroEstoque.historico("A").isEmpty());
+        assertEquals(10, lotes.saldoTotal("A"));
+        assertTrue(lotes.historico("A").isEmpty());
+        assertEquals(1, lotes.confirmarConsumo(plano, "CORRETO").size());
+    }
+
     @Test void planoIgnoraLotesVencidosEDeOutrosProdutos() {
         catalogo.cadastrarProduto("B", "Outro item", "Alimentos",
                 CatalogoProdutos.Unidade.UNIDADE, 1, 2, BigDecimal.ONE);
@@ -118,8 +187,13 @@ class LotesValidadeTest {
         agenda.receber("A", "VENCIDO", HOJE, 5);
         agenda.receber("A", "VALIDO", HOJE.plusDays(1), 2);
         agenda.receber("B", "OUTRO", HOJE.plusDays(1), 5);
+        var antesDoVencimento = agenda.preverConsumo("A", 2);
 
         instante.set(CLOCK.instant().plusSeconds(86_400));
+        assertThrows(IllegalStateException.class,
+                () -> agenda.confirmarConsumo(antesDoVencimento, "PED-FICTICIO"));
+        assertTrue(agenda.historico("A").isEmpty());
+        assertEquals(2, agenda.obter("A", "VALIDO").saldo());
         assertEquals(List.of(new LotesValidade.SeparacaoLote("VALIDO", HOJE.plusDays(1), 2)),
                 agenda.planejarConsumo("A", 2));
         assertThrows(IllegalStateException.class, () -> agenda.planejarConsumo("A", 3));
