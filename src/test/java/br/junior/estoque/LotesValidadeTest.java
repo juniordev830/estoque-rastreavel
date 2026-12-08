@@ -150,6 +150,30 @@ class LotesValidadeTest {
         assertEquals(historico, lotes.historico("A"));
     }
 
+    @Test void confirmaCadaPlanoUmaVezMesmoComSaldoSuficiente() {
+        lotes.receber("A", "L1", HOJE, 10);
+        var plano = lotes.preverConsumo("A", 2);
+        var consumos = lotes.confirmarConsumo(plano, "PED-FICTICIO");
+        assertThrows(IllegalStateException.class, () -> lotes.confirmarConsumo(plano, "REPETICAO"));
+        assertEquals(8, lotes.saldoTotal("A"));
+        assertEquals(consumos, lotes.historico("A"));
+        assertEquals(1, lotes.confirmarConsumo(lotes.preverConsumo("A", 2), "NOVO-PEDIDO").size());
+        assertEquals(6, lotes.saldoTotal("A"));
+    }
+
+    @Test void planoIdenticoDeOutraInstanciaNaoPodeSerConfirmado() {
+        lotes.receber("A", "L1", HOJE, 10);
+        var outroEstoque = new LotesValidade(catalogo, CLOCK);
+        outroEstoque.receber("A", "L1", HOJE, 10);
+        var plano = lotes.preverConsumo("A", 2);
+        assertThrows(IllegalArgumentException.class, () -> outroEstoque.confirmarConsumo(plano, "OUTRO"));
+        assertEquals(10, outroEstoque.saldoTotal("A"));
+        assertTrue(outroEstoque.historico("A").isEmpty());
+        assertEquals(10, lotes.saldoTotal("A"));
+        assertTrue(lotes.historico("A").isEmpty());
+        assertEquals(1, lotes.confirmarConsumo(plano, "CORRETO").size());
+    }
+
     @Test void planoIgnoraLotesVencidosEDeOutrosProdutos() {
         catalogo.cadastrarProduto("B", "Outro item", "Alimentos",
                 CatalogoProdutos.Unidade.UNIDADE, 1, 2, BigDecimal.ONE);
