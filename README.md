@@ -58,6 +58,7 @@ System.out.println(relatorios.exportarPosicoesCsv());
 - Ajustes de inventário não podem reduzir o saldo abaixo das reservas ativas.
 - Entradas em produtos e depósitos inativos são bloqueadas.
 - O consumo de lotes usa validade crescente e rejeita retirada acima do saldo válido.
+  A validade e o histórico usam o mesmo instante UTC para todos os lotes de uma retirada.
   Use `planejarConsumo(sku, quantidade)` para conferir quais lotes seriam
   separados, sem baixar saldo nem registrar saída. O plano não é uma reserva
   e pode mudar antes da retirada. Veja os [critérios da prévia FEFO](docs/specs/002-prever-separacao-fefo.md).

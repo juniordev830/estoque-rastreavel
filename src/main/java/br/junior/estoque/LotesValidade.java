@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
-import java.util.function.Supplier;
 
 public final class LotesValidade {
     public record Lote(String sku, String numero, LocalDate validade,
@@ -172,8 +171,9 @@ public final class LotesValidade {
         if (quantidade <= 0) throw new IllegalArgumentException("Quantidade inválida");
         var produto = catalogo.obterProduto(sku);
         var motivo = CatalogoProdutos.validarTexto(referencia, "Referência", 120);
-        var plano = montarSeparacao(produto.sku(), quantidade, hoje());
-        return registrarConsumo(produto.sku(), plano, clock::instant, motivo);
+        var momento = clock.instant();
+        var plano = montarSeparacao(produto.sku(), quantidade, LocalDate.ofInstant(momento, ZoneOffset.UTC));
+        return registrarConsumo(produto.sku(), plano, momento, motivo);
     }
 
     /** Baixa uma separação ainda idêntica uma única vez para o plano emitido. */
@@ -187,13 +187,13 @@ public final class LotesValidade {
         var plano = montarSeparacao(produto.sku(), esperado.quantidade(), LocalDate.ofInstant(momento, ZoneOffset.UTC));
         if (!plano.equals(esperado.separacoes()))
             throw new IllegalStateException("Separação FEFO mudou; gere uma nova prévia");
-        var consumosRegistrados = registrarConsumo(produto.sku(), plano, () -> momento, motivo);
+        var consumosRegistrados = registrarConsumo(produto.sku(), plano, momento, motivo);
         esperado.confirmado = true;
         return consumosRegistrados;
     }
 
     private List<ConsumoLote> registrarConsumo(String sku, List<SeparacaoLote> plano,
-            Supplier<Instant> instante, String motivo) {
+            Instant instante, String motivo) {
         var feitos = new ArrayList<ConsumoLote>();
         for (var item : plano) {
             var chave = new Chave(sku, item.numero());
@@ -201,7 +201,7 @@ public final class LotesValidade {
             lotes.put(chave, new Lote(lote.sku(), lote.numero(), lote.validade(),
                     lote.recebido(), lote.saldo() - item.quantidade(), lote.recebidoEm()));
             feitos.add(new ConsumoLote(lote.sku(), lote.numero(),
-                    item.quantidade(), instante.get(), motivo));
+                    item.quantidade(), instante, motivo));
         }
         consumos.addAll(feitos);
         return List.copyOf(feitos);

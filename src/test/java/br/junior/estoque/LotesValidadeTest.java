@@ -81,6 +81,31 @@ class LotesValidadeTest {
         assertEquals(8, lotes.saldoTotal("A"));
     }
 
+    @Test void retiradaUsaMesmoInstanteParaValidadeEHistoricoAoCruzarMeiaNoite() {
+        var antesDaMeiaNoite = Instant.parse("2026-11-08T23:59:59Z");
+        var instante = new AtomicReference<>(CLOCK.instant());
+        var relogio = new Clock() {
+            @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(ZoneId zona) { return Clock.fixed(instant(), zona); }
+            @Override public Instant instant() {
+                return instante.getAndUpdate(atual -> atual.plusSeconds(1));
+            }
+        };
+        var estoque = new LotesValidade(catalogo, relogio);
+        estoque.receber("A", "L1", HOJE, 3);
+        estoque.receber("A", "L2", HOJE.plusDays(1), 5);
+        instante.set(antesDaMeiaNoite);
+
+        var retiradas = estoque.consumir("A", 4, "PED-FICTICIO");
+
+        assertEquals(List.of(
+                new LotesValidade.ConsumoLote("A", "L1", 3, antesDaMeiaNoite, "PED-FICTICIO"),
+                new LotesValidade.ConsumoLote("A", "L2", 1, antesDaMeiaNoite, "PED-FICTICIO")),
+                retiradas);
+        assertEquals(retiradas, estoque.historico("A"));
+        assertEquals(4, estoque.saldoTotal("A"));
+    }
+
     @Test void planejaSeparacaoFefoSemAlterarSaldoOuHistorico() {
         lotes.receber("A", "L2", HOJE, 4);
         lotes.receber("A", "L1", HOJE, 3);
