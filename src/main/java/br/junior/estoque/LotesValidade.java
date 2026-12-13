@@ -101,12 +101,13 @@ public final class LotesValidade {
             throw new IllegalStateException("Produto inativo");
         Objects.requireNonNull(validade, "Validade obrigatória");
         if (quantidade <= 0) throw new IllegalArgumentException("Quantidade inválida");
-        if (validade.isBefore(hoje()))
+        var momento = clock.instant();
+        if (validade.isBefore(LocalDate.ofInstant(momento, ZoneOffset.UTC)))
             throw new IllegalArgumentException("Lote já vencido");
         if (lotes.containsKey(chave))
             throw new IllegalStateException("Lote duplicado");
         var lote = new Lote(chave.sku(), chave.numero(), validade,
-                quantidade, quantidade, clock.instant());
+                quantidade, quantidade, momento);
         lotes.put(chave, lote);
         return lote;
     }
