@@ -55,6 +55,10 @@ System.out.println(relatorios.exportarPosicoesCsv());
 - Quantidades devem ser positivas; saldos não podem ficar negativos.
 - Reservas diminuem o **disponível**, mas não o físico até o atendimento.
 - Transferências verificam origem e destino antes de alterar ambos.
+- No estoque por depósito, os dois registros de uma transferência compartilham
+  o mesmo instante. A criação, o cancelamento e o atendimento de uma reserva
+  também usam o mesmo instante em seu evento de histórico correspondente.
+  Se o relógio falhar, a operação não altera saldos, reservas nem o histórico.
 - Ajustes de inventário não podem reduzir o saldo abaixo das reservas ativas.
 - Entradas em produtos e depósitos inativos são bloqueadas.
 - O consumo de lotes usa validade crescente e rejeita retirada acima do saldo válido.

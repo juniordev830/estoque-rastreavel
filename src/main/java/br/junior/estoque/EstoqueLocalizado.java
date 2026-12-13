@@ -136,8 +136,12 @@ public final class EstoqueLocalizado {
         if (quantidade <= 0) throw new IllegalArgumentException("Quantidade deve ser positiva");
     }
 
-    private void registrar(TipoEvento tipo, Chave chave, int quantidade, String referencia) {
-        eventos.add(new Evento(proximoEvento++, clock.instant(), tipo,
+    private Instant instanteOperacao() {
+        return Objects.requireNonNull(clock.instant(), "Instante do relógio obrigatório");
+    }
+
+    private void registrar(Instant quando, TipoEvento tipo, Chave chave, int quantidade, String referencia) {
+        eventos.add(new Evento(proximoEvento++, quando, tipo,
                 chave.sku(), chave.local(), quantidade, referencia, fisico(chave)));
     }
 
@@ -152,8 +156,9 @@ public final class EstoqueLocalizado {
         var chave = chaveAtiva(sku, local);
         var descricao = CatalogoProdutos.validarTexto(referencia, "Referência", 120);
         int novo = Math.addExact(fisico(chave), quantidade);
+        var quando = instanteOperacao();
         saldos.put(chave, novo);
-        registrar(TipoEvento.ENTRADA, chave, quantidade, descricao);
+        registrar(quando, TipoEvento.ENTRADA, chave, quantidade, descricao);
         return consultar(sku, local);
     }
 
@@ -164,8 +169,9 @@ public final class EstoqueLocalizado {
         var descricao = CatalogoProdutos.validarTexto(referencia, "Referência", 120);
         if (disponivel(chave) < quantidade)
             throw new IllegalStateException("Saldo disponível insuficiente");
+        var quando = instanteOperacao();
         saldos.put(chave, fisico(chave) - quantidade);
-        registrar(TipoEvento.SAIDA, chave, quantidade, descricao);
+        registrar(quando, TipoEvento.SAIDA, chave, quantidade, descricao);
         return consultar(sku, local);
     }
 
@@ -179,10 +185,11 @@ public final class EstoqueLocalizado {
         if (disponivel(de) < quantidade)
             throw new IllegalStateException("Saldo disponível insuficiente");
         int novoDestino = Math.addExact(fisico(para), quantidade);
+        var quando = instanteOperacao();
         saldos.put(de, fisico(de) - quantidade);
         saldos.put(para, novoDestino);
-        registrar(TipoEvento.TRANSFERENCIA_ORIGEM, de, quantidade, descricao);
-        registrar(TipoEvento.TRANSFERENCIA_DESTINO, para, quantidade, descricao);
+        registrar(quando, TipoEvento.TRANSFERENCIA_ORIGEM, de, quantidade, descricao);
+        registrar(quando, TipoEvento.TRANSFERENCIA_DESTINO, para, quantidade, descricao);
     }
 
     public synchronized Reserva reservar(String sku, String local, int quantidade,
@@ -192,10 +199,11 @@ public final class EstoqueLocalizado {
         var descricao = CatalogoProdutos.validarTexto(referencia, "Referência", 120);
         if (disponivel(chave) < quantidade)
             throw new IllegalStateException("Saldo disponível insuficiente");
+        var quando = instanteOperacao();
         var reserva = new Reserva(proximaReserva++, chave.sku(), chave.local(),
-                quantidade, descricao, EstadoReserva.ATIVA, clock.instant(), null);
+                quantidade, descricao, EstadoReserva.ATIVA, quando, null);
         reservas.put(reserva.id(), reserva);
-        registrar(TipoEvento.RESERVA, chave, quantidade, descricao);
+        registrar(quando, TipoEvento.RESERVA, chave, quantidade, descricao);
         return reserva;
     }
 
@@ -209,11 +217,12 @@ public final class EstoqueLocalizado {
         var reserva = obterReserva(id);
         if (reserva.estado() != EstadoReserva.ATIVA)
             throw new IllegalStateException("Reserva já finalizada");
+        var quando = instanteOperacao();
         var nova = new Reserva(reserva.id(), reserva.sku(), reserva.local(),
                 reserva.quantidade(), reserva.referencia(), EstadoReserva.CANCELADA,
-                reserva.criadaEm(), clock.instant());
+                reserva.criadaEm(), quando);
         reservas.put(id, nova);
-        registrar(TipoEvento.CANCELAMENTO,
+        registrar(quando, TipoEvento.CANCELAMENTO,
                 new Chave(nova.sku(), nova.local()), nova.quantidade(), nova.referencia());
         return nova;
     }
@@ -226,12 +235,13 @@ public final class EstoqueLocalizado {
         int fisicoAtual = fisico(chave);
         if (fisicoAtual < reserva.quantidade())
             throw new IllegalStateException("Saldo físico inconsistente");
+        var quando = instanteOperacao();
         var nova = new Reserva(reserva.id(), reserva.sku(), reserva.local(),
                 reserva.quantidade(), reserva.referencia(), EstadoReserva.ATENDIDA,
-                reserva.criadaEm(), clock.instant());
+                reserva.criadaEm(), quando);
         saldos.put(chave, fisicoAtual - reserva.quantidade());
         reservas.put(id, nova);
-        registrar(TipoEvento.ATENDIMENTO, chave, reserva.quantidade(), reserva.referencia());
+        registrar(quando, TipoEvento.ATENDIMENTO, chave, reserva.quantidade(), reserva.referencia());
         return nova;
     }
 
@@ -244,8 +254,9 @@ public final class EstoqueLocalizado {
             throw new IllegalStateException("Contagem inferior às reservas");
         int diferenca = Math.subtractExact(contagemFisica, fisico(chave));
         if (diferenca == 0) return consultar(sku, local);
+        var quando = instanteOperacao();
         saldos.put(chave, contagemFisica);
-        registrar(TipoEvento.AJUSTE, chave, Math.abs(diferenca),
+        registrar(quando, TipoEvento.AJUSTE, chave, Math.abs(diferenca),
                 (diferenca > 0 ? "+" : "-") + motivo);
         return consultar(sku, local);
     }
