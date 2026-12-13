@@ -140,6 +140,13 @@ public final class EstoqueLocalizado {
         return Objects.requireNonNull(clock.instant(), "Instante do relógio obrigatório");
     }
 
+    private Instant instanteFinalizacao(Reserva reserva) {
+        var quando = instanteOperacao();
+        if (quando.isBefore(reserva.criadaEm()))
+            throw new IllegalStateException("Relógio anterior à criação da reserva");
+        return quando;
+    }
+
     private void registrar(Instant quando, TipoEvento tipo, Chave chave, int quantidade, String referencia) {
         eventos.add(new Evento(proximoEvento++, quando, tipo,
                 chave.sku(), chave.local(), quantidade, referencia, fisico(chave)));
@@ -217,7 +224,7 @@ public final class EstoqueLocalizado {
         var reserva = obterReserva(id);
         if (reserva.estado() != EstadoReserva.ATIVA)
             throw new IllegalStateException("Reserva já finalizada");
-        var quando = instanteOperacao();
+        var quando = instanteFinalizacao(reserva);
         var nova = new Reserva(reserva.id(), reserva.sku(), reserva.local(),
                 reserva.quantidade(), reserva.referencia(), EstadoReserva.CANCELADA,
                 reserva.criadaEm(), quando);
@@ -235,7 +242,7 @@ public final class EstoqueLocalizado {
         int fisicoAtual = fisico(chave);
         if (fisicoAtual < reserva.quantidade())
             throw new IllegalStateException("Saldo físico inconsistente");
-        var quando = instanteOperacao();
+        var quando = instanteFinalizacao(reserva);
         var nova = new Reserva(reserva.id(), reserva.sku(), reserva.local(),
                 reserva.quantidade(), reserva.referencia(), EstadoReserva.ATENDIDA,
                 reserva.criadaEm(), quando);
