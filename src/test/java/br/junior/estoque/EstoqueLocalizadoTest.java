@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,76 @@ class EstoqueLocalizadoTest {
         estoque = new EstoqueLocalizado(catalogo, CLOCK);
         estoque.cadastrarLocal("L1", "Depósito");
         estoque.cadastrarLocal("L2", "Loja");
+    }
+
+    private static final class RelogioDeTeste extends Clock {
+        private int leituras;
+        private boolean falha;
+
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+
+        @Override public Clock withZone(ZoneId zona) {
+            return Clock.fixed(instant(), zona);
+        }
+
+        @Override public Instant instant() {
+            if (falha) throw new IllegalStateException("Relógio indisponível");
+            return CLOCK.instant().plusSeconds(leituras++);
+        }
+    }
+
+    private void usarRelogio(Clock clock) {
+        estoque = new EstoqueLocalizado(catalogo, clock);
+        estoque.cadastrarLocal("L1", "Depósito");
+        estoque.cadastrarLocal("L2", "Loja");
+    }
+
+    @Test void transferenciaUsaMesmoInstanteNaOrigemENoDestino() {
+        usarRelogio(new RelogioDeTeste());
+        estoque.receber("A", "L1", 10, "NF");
+        estoque.transferir("A", "L1", "L2", 4, "TR");
+        var eventos = estoque.historico("A", null);
+        assertEquals(CLOCK.instant().plusSeconds(1), eventos.get(1).quando());
+        assertEquals(eventos.get(1).quando(), eventos.get(2).quando());
+    }
+
+    @Test void reservaESeuHistoricoUsamOMesmoInstanteEmCadaOperacao() {
+        usarRelogio(new RelogioDeTeste());
+        estoque.receber("A", "L1", 10, "NF");
+        var primeira = estoque.reservar("A", "L1", 3, "PED-1");
+        var segunda = estoque.reservar("A", "L1", 4, "PED-2");
+        var cancelada = estoque.cancelarReserva(primeira.id());
+        var atendida = estoque.atenderReserva(segunda.id());
+        var eventos = estoque.historico("A", "L1");
+        assertEquals(primeira.criadaEm(), eventos.get(1).quando());
+        assertEquals(segunda.criadaEm(), eventos.get(2).quando());
+        assertEquals(cancelada.finalizadaEm(), eventos.get(3).quando());
+        assertEquals(atendida.finalizadaEm(), eventos.get(4).quando());
+    }
+
+    @Test void falhaDoRelogioNaoAlteraSaldoReservaNemSequencia() {
+        var clock = new RelogioDeTeste();
+        usarRelogio(clock);
+        estoque.receber("A", "L1", 10, "NF");
+        var reserva = estoque.reservar("A", "L1", 2, "PED");
+        var antes = estoque.historico(null, null);
+
+        clock.falha = true;
+        assertThrows(IllegalStateException.class, () -> estoque.transferir("A", "L1", "L2", 4, "TR"));
+        assertThrows(IllegalStateException.class, () -> estoque.receber("A", "L1", 1, "NF2"));
+        assertThrows(IllegalStateException.class, () -> estoque.retirar("A", "L1", 1, "VENDA"));
+        assertThrows(IllegalStateException.class, () -> estoque.ajustarInventario("A", "L1", 14, "Contagem"));
+        assertThrows(IllegalStateException.class, () -> estoque.reservar("A", "L1", 1, "PED2"));
+        assertThrows(IllegalStateException.class, () -> estoque.cancelarReserva(reserva.id()));
+        assertThrows(IllegalStateException.class, () -> estoque.atenderReserva(reserva.id()));
+        assertEquals(10, estoque.consultar("A", "L1").quantidadeFisica());
+        assertEquals(0, estoque.consultar("A", "L2").quantidadeFisica());
+        assertEquals(java.util.List.of(reserva), estoque.listarReservas(null));
+        assertEquals(antes, estoque.historico(null, null));
+
+        clock.falha = false;
+        assertEquals(reserva.id() + 1, estoque.reservar("A", "L1", 1, "PED2").id());
+        assertEquals(3L, estoque.historico(null, null).get(2).sequencia());
     }
 
     @Test void localNormalizaCodigo() {
