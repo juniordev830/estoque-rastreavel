@@ -28,6 +28,27 @@ class RelatoriosEstoqueTest {
         relatorios = new RelatoriosEstoque(catalogo, estoque, CLOCK);
     }
 
+    @Test void exportaReposicaoComReservasECamposProtegidos() {
+        catalogo.cadastrarProduto("C", "=Peça; \"especial\"", "TI",
+                CatalogoProdutos.Unidade.UNIDADE, 3, 9, new BigDecimal("1.25"));
+        estoque.receber("A", "L1", 6, "NF");
+        estoque.reservar("A", "L1", 3, "PED");
+        estoque.receber("B", "L2", 2, "NF");
+        assertEquals("sku;produto;minimo;maximo;disponivel;sugerido;custo_estimado\n"
+                + "\"A\";\"Teclado\";5;20;3;17;178.50\n"
+                + "\"C\";\"'=Peça; \"\"especial\"\"\";3;9;0;9;11.25\n",
+                relatorios.exportarReposicaoCsv());
+        assertEquals(3, estoque.listarPosicoes(null).stream()
+                .filter(p -> p.sku().equals("A")).findFirst().orElseThrow().disponivel());
+    }
+
+    @Test void exportaApenasCabecalhoQuandoNaoHaReposicao() {
+        estoque.receber("A", "L1", 5, "NF");
+        catalogo.alterarAtivo("B", false);
+        assertEquals("sku;produto;minimo;maximo;disponivel;sugerido;custo_estimado\n",
+                relatorios.exportarReposicaoCsv());
+    }
+
     @Test void resumoVazioTemZeroUnidades() {
         var r = relatorios.resumo();
         assertEquals(2, r.produtosAtivos());

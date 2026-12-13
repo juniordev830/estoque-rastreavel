@@ -100,6 +100,20 @@ public final class RelatoriosEstoque {
         return linhas.toString();
     }
 
+    public String exportarReposicaoCsv() {
+        var linhas = new StringBuilder("sku;produto;minimo;maximo;disponivel;sugerido;custo_estimado\n");
+        for (var reposicao : sugestoesReposicao()) {
+            linhas.append(csv(reposicao.sku())).append(';')
+                    .append(csv(reposicao.nome())).append(';')
+                    .append(reposicao.minimo()).append(';')
+                    .append(reposicao.maximo()).append(';')
+                    .append(reposicao.disponivel()).append(';')
+                    .append(reposicao.sugerido()).append(';')
+                    .append(reposicao.custoEstimado().toPlainString()).append('\n');
+        }
+        return linhas.toString();
+    }
+
     public String exportarEventosCsv() {
         var linhas = new StringBuilder();
         linhas.append("sequencia;quando;tipo;sku;local;quantidade;referencia;saldo_apos\n");
