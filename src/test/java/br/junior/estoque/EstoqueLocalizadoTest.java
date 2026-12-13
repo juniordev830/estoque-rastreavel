@@ -30,6 +30,7 @@ class EstoqueLocalizadoTest {
     private static final class RelogioDeTeste extends Clock {
         private int leituras;
         private boolean falha;
+        private long ajusteSegundos;
 
         @Override public ZoneId getZone() { return ZoneOffset.UTC; }
 
@@ -39,7 +40,7 @@ class EstoqueLocalizadoTest {
 
         @Override public Instant instant() {
             if (falha) throw new IllegalStateException("Relógio indisponível");
-            return CLOCK.instant().plusSeconds(leituras++);
+            return CLOCK.instant().plusSeconds(leituras++ + ajusteSegundos);
         }
     }
 
@@ -95,6 +96,33 @@ class EstoqueLocalizadoTest {
         clock.falha = false;
         assertEquals(reserva.id() + 1, estoque.reservar("A", "L1", 1, "PED2").id());
         assertEquals(3L, estoque.historico(null, null).get(2).sequencia());
+    }
+
+    @Test void relogioRecuadoNaoFinalizaReservasNemAlteraHistorico() {
+        var clock = new RelogioDeTeste();
+        usarRelogio(clock);
+        estoque.receber("A", "L1", 10, "NF");
+        var cancelamento = estoque.reservar("A", "L1", 2, "PED-1");
+        var atendimento = estoque.reservar("A", "L1", 3, "PED-2");
+        var posicaoAntes = estoque.consultar("A", "L1");
+        var reservasAntes = estoque.listarReservas(null);
+        var eventosAntes = estoque.historico(null, null);
+
+        clock.ajusteSegundos = -60;
+        assertThrows(IllegalStateException.class, () -> estoque.cancelarReserva(cancelamento.id()));
+        assertThrows(IllegalStateException.class, () -> estoque.atenderReserva(atendimento.id()));
+        assertEquals(posicaoAntes, estoque.consultar("A", "L1"));
+        assertEquals(reservasAntes, estoque.listarReservas(null));
+        assertEquals(eventosAntes, estoque.historico(null, null));
+
+        // O mesmo instante da criação é válido, inclusive se o relógio não avançar.
+        clock.ajusteSegundos = -4;
+        assertEquals(cancelamento.criadaEm(), estoque.cancelarReserva(cancelamento.id()).finalizadaEm());
+        assertEquals(atendimento.criadaEm(), estoque.atenderReserva(atendimento.id()).finalizadaEm());
+        assertEquals(7, estoque.consultar("A", "L1").disponivel());
+        var eventos = estoque.historico(null, null);
+        assertEquals(4L, eventos.get(3).sequencia());
+        assertEquals(5L, eventos.get(4).sequencia());
     }
 
     @Test void localNormalizaCodigo() {

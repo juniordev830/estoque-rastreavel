@@ -65,6 +65,8 @@ A exportação não altera o estoque e retorna só o cabeçalho quando não há 
   o mesmo instante. A criação, o cancelamento e o atendimento de uma reserva
   também usam o mesmo instante em seu evento de histórico correspondente.
   Se o relógio falhar, a operação não altera saldos, reservas nem o histórico.
+  Atendimento e cancelamento também são recusados se o relógio indicar um
+  instante anterior à criação da reserva; a reserva permanece ativa.
 - Ajustes de inventário não podem reduzir o saldo abaixo das reservas ativas.
 - Entradas em produtos e depósitos inativos são bloqueadas.
 - O consumo de lotes usa validade crescente e rejeita retirada acima do saldo válido.
