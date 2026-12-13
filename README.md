@@ -50,6 +50,12 @@ System.out.println(relatorios.resumo());
 System.out.println(relatorios.exportarPosicoesCsv());
 ```
 
+Para preparar a lista de compras em uma planilha, use
+`relatorios.exportarReposicaoCsv()`. O CSV inclui somente as sugestões
+de reposição dos produtos ativos: o disponível desconta reservas, e o
+custo estimado multiplica a quantidade sugerida pelo custo cadastrado.
+A exportação não altera o estoque e retorna só o cabeçalho quando não há sugestões.
+
 ## Regras e segurança
 
 - Quantidades devem ser positivas; saldos não podem ficar negativos.
