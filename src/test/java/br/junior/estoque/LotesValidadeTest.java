@@ -54,6 +54,25 @@ class LotesValidadeTest {
         assertEquals(0, lotes.disponivel("A", HOJE.plusDays(1)));
     }
 
+    @Test void recebimentoUsaMesmoInstanteParaValidadeERegistroAoCruzarMeiaNoite() {
+        var antesDaMeiaNoite = Instant.parse("2026-11-08T23:59:59Z");
+        var instante = new AtomicReference<>(antesDaMeiaNoite);
+        var relogio = new Clock() {
+            @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(ZoneId zona) { return Clock.fixed(instante.get(), zona); }
+            @Override public Instant instant() {
+                return instante.getAndUpdate(atual -> atual.plusSeconds(1));
+            }
+        };
+        var estoque = new LotesValidade(catalogo, relogio);
+
+        var lote = estoque.receber("A", "L1", HOJE, 3);
+        assertEquals(antesDaMeiaNoite, lote.recebidoEm());
+        assertThrows(IllegalArgumentException.class, () -> estoque.receber("A", "L2", HOJE, 2));
+        assertEquals(List.of(lote), estoque.listar("A", true));
+        assertEquals(3, estoque.saldoTotal("A"));
+    }
+
     @Test void validaQuantidade() {
         assertThrows(IllegalArgumentException.class,
                 () -> lotes.receber("A", "L1", HOJE.plusDays(1), 0));
