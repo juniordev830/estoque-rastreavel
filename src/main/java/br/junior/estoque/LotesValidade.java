@@ -150,15 +150,16 @@ public final class LotesValidade {
     public synchronized PlanoConsumo preverConsumo(String sku, int quantidade) {
         if (quantidade <= 0) throw new IllegalArgumentException("Quantidade inválida");
         var produto = catalogo.obterProduto(sku);
-        return new PlanoConsumo(origemPlano, produto.sku(), quantidade, montarSeparacao(produto.sku(), quantidade, hoje()));
+        return new PlanoConsumo(origemPlano, produto.sku(), quantidade, montarSeparacao(produto.sku(), quantidade, clock.instant()));
     }
 
-    private List<SeparacaoLote> montarSeparacao(String sku, int quantidade, LocalDate data) {
+    private List<SeparacaoLote> montarSeparacao(String sku, int quantidade, Instant momento) {
+        var data = LocalDate.ofInstant(momento, ZoneOffset.UTC);
         var candidatos = listar(sku, false);
         int restante = quantidade;
         var plano = new ArrayList<SeparacaoLote>();
         for (var lote : candidatos) {
-            if (lote.vencido(data)) continue;
+            if (lote.vencido(data) || lote.recebidoEm().isAfter(momento)) continue;
             int retirado = Math.min(restante, lote.saldo());
             plano.add(new SeparacaoLote(lote.numero(), lote.validade(), retirado));
             restante -= retirado;
@@ -173,7 +174,7 @@ public final class LotesValidade {
         var produto = catalogo.obterProduto(sku);
         var motivo = CatalogoProdutos.validarTexto(referencia, "Referência", 120);
         var momento = clock.instant();
-        var plano = montarSeparacao(produto.sku(), quantidade, LocalDate.ofInstant(momento, ZoneOffset.UTC));
+        var plano = montarSeparacao(produto.sku(), quantidade, momento);
         return registrarConsumo(produto.sku(), plano, momento, motivo);
     }
 
@@ -185,7 +186,7 @@ public final class LotesValidade {
         var produto = catalogo.obterProduto(esperado.sku());
         var motivo = CatalogoProdutos.validarTexto(referencia, "Referência", 120);
         var momento = clock.instant();
-        var plano = montarSeparacao(produto.sku(), esperado.quantidade(), LocalDate.ofInstant(momento, ZoneOffset.UTC));
+        var plano = montarSeparacao(produto.sku(), esperado.quantidade(), momento);
         if (!plano.equals(esperado.separacoes()))
             throw new IllegalStateException("Separação FEFO mudou; gere uma nova prévia");
         var consumosRegistrados = registrarConsumo(produto.sku(), plano, momento, motivo);

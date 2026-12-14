@@ -72,7 +72,10 @@ A exportação não altera o estoque e retorna só o cabeçalho quando não há 
 - O consumo de lotes usa validade crescente e rejeita retirada acima do saldo válido.
   No recebimento, a data usada para validar o vencimento e o horário gravado
   vêm do mesmo instante UTC. A validade e o histórico também usam um único
-  instante UTC para todos os lotes de uma retirada.
+  instante UTC para todos os lotes de uma retirada. Se o relógio recuar,
+  prévia e retirada não usam lotes cujo recebimento esteja depois desse
+  instante. Se não houver outros lotes válidos suficientes, não há baixa
+  parcial nem registro de saída.
   Use `planejarConsumo(sku, quantidade)` para conferir quais lotes seriam
   separados, sem baixar saldo nem registrar saída. O plano não é uma reserva
   e pode mudar antes da retirada. Veja os [critérios da prévia FEFO](docs/specs/002-prever-separacao-fefo.md).
