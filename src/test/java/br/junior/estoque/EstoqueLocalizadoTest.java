@@ -50,6 +50,29 @@ class EstoqueLocalizadoTest {
         estoque.cadastrarLocal("L2", "Loja");
     }
 
+    @Test void historicoNoPeriodoPreservaAsDuasPontasDaTransferencia() {
+        usarRelogio(new RelogioDeTeste());
+        estoque.receber("A", "L1", 10, "NF");
+        estoque.transferir("A", "L1", "L2", 4, "TR");
+        estoque.receber("B", "L1", 1, "OUTRA");
+        var inicio = CLOCK.instant();
+        var instanteTransferencia = inicio.plusSeconds(1);
+        var eventos = estoque.historicoNoPeriodo("a", null, instanteTransferencia, instanteTransferencia);
+        assertEquals(java.util.List.of(EstoqueLocalizado.TipoEvento.TRANSFERENCIA_ORIGEM,
+                EstoqueLocalizado.TipoEvento.TRANSFERENCIA_DESTINO),
+                eventos.stream().map(EstoqueLocalizado.Evento::tipo).toList());
+        assertEquals(1, estoque.historicoNoPeriodo("A", "l2", inicio, instanteTransferencia).size());
+        assertEquals(4, estoque.historicoNoPeriodo(null, null, inicio, inicio.plusSeconds(2)).size());
+        assertTrue(estoque.historicoNoPeriodo(null, null, inicio.plusSeconds(3), inicio.plusSeconds(5)).isEmpty());
+        assertThrows(UnsupportedOperationException.class, eventos::clear);
+        assertThrows(IllegalArgumentException.class,
+                () -> estoque.historicoNoPeriodo(null, null, instanteTransferencia, inicio));
+        assertThrows(IllegalArgumentException.class,
+                () -> estoque.historicoNoPeriodo(null, null, null, inicio));
+        assertEquals(4, estoque.historico(null, null).size());
+        assertEquals(6, estoque.consultar("A", "L1").quantidadeFisica());
+    }
+
     @Test void transferenciaUsaMesmoInstanteNaOrigemENoDestino() {
         usarRelogio(new RelogioDeTeste());
         estoque.receber("A", "L1", 10, "NF");
