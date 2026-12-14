@@ -16,6 +16,11 @@ O serviço original `EstoqueService` e seu modelo `Movimentacao` foram preservad
 | `LotesValidade` | Recebimento de lotes, validade, consumo FEFO (primeiro a vencer, primeiro a sair), alertas e rastreabilidade |
 | `RelatoriosEstoque` | Valor estimado, estoque disponível, posições críticas, sugestões de reposição, CSV seguro e Markdown |
 
+Para auditar um período sem percorrer todo o relatório no cliente, use
+`estoque.historicoNoPeriodo(sku, local, inicio, fim)`. Os limites são
+`Instant` inclusivos; use `null` para não filtrar por SKU ou local.
+Os eventos são retornados em ordem de registro, sem alterar o estoque.
+
 ## Requisitos e execução
 
 JDK 17 e Maven. Execute na raiz:

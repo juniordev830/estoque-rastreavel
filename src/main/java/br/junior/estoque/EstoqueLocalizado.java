@@ -302,11 +302,24 @@ public final class EstoqueLocalizado {
     }
 
     public synchronized List<Evento> historico(String sku, String local) {
+        return filtrarHistorico(sku, local, null, null);
+    }
+
+    /** Consulta os registros com instante no intervalo inclusivo, por ordem de registro. */
+    public synchronized List<Evento> historicoNoPeriodo(String sku, String local, Instant inicio, Instant fim) {
+        if (inicio == null || fim == null || fim.isBefore(inicio))
+            throw new IllegalArgumentException("Informe um intervalo de instantes em ordem");
+        return filtrarHistorico(sku, local, inicio, fim);
+    }
+
+    private List<Evento> filtrarHistorico(String sku, String local, Instant inicio, Instant fim) {
         String filtroSku = sku == null ? null : catalogo.obterProduto(sku).sku();
         String filtroLocal = local == null ? null : obterLocal(local).codigo();
         return eventos.stream()
                 .filter(e -> filtroSku == null || e.sku().equals(filtroSku))
                 .filter(e -> filtroLocal == null || e.local().equals(filtroLocal))
+                .filter(e -> inicio == null || !e.quando().isBefore(inicio))
+                .filter(e -> fim == null || !e.quando().isAfter(fim))
                 .toList();
     }
 
