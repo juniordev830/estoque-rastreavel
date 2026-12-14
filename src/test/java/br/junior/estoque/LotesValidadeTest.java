@@ -125,6 +125,38 @@ class LotesValidadeTest {
         assertEquals(4, estoque.saldoTotal("A"));
     }
 
+    @Test void relogioRecuadoNaoConsomeLoteAntesDoRecebimento() {
+        var instante = new AtomicReference<>(CLOCK.instant());
+        var relogio = new Clock() {
+            @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(ZoneId zona) { return Clock.fixed(instante.get(), zona); }
+            @Override public Instant instant() { return instante.get(); }
+        };
+        var estoque = new LotesValidade(catalogo, relogio);
+        estoque.receber("A", "ANTERIOR", HOJE.plusDays(1), 1);
+        var instanteNovo = CLOCK.instant().plusSeconds(2);
+        instante.set(instanteNovo);
+        estoque.receber("A", "NOVO", HOJE, 3);
+        var prevista = estoque.preverConsumo("A", 2);
+
+        instante.set(instanteNovo.minusNanos(1));
+        var saldoAnterior = estoque.listar("A", true);
+        assertThrows(IllegalStateException.class, () -> estoque.preverConsumo("A", 2));
+        assertThrows(IllegalStateException.class, () -> estoque.consumir("A", 2, "PED-FICTICIO"));
+        assertThrows(IllegalStateException.class, () -> estoque.confirmarConsumo(prevista, "PED-FICTICIO"));
+        assertEquals(saldoAnterior, estoque.listar("A", true));
+        assertTrue(estoque.historico("A").isEmpty());
+        assertEquals(List.of(new LotesValidade.SeparacaoLote("ANTERIOR", HOJE.plusDays(1), 1)),
+                estoque.planejarConsumo("A", 1));
+        assertEquals("ANTERIOR", estoque.consumir("A", 1, "ANTERIOR").get(0).numero());
+
+        instante.set(instanteNovo);
+        var retirada = estoque.confirmarConsumo(prevista, "PED-FICTICIO").get(0);
+        assertEquals("NOVO", retirada.numero());
+        assertEquals(instanteNovo, retirada.quando());
+        assertEquals(1, estoque.saldoTotal("A"));
+    }
+
     @Test void planejaSeparacaoFefoSemAlterarSaldoOuHistorico() {
         lotes.receber("A", "L2", HOJE, 4);
         lotes.receber("A", "L1", HOJE, 3);
