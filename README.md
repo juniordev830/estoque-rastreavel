@@ -81,6 +81,8 @@ A exportação não altera o estoque e retorna só o cabeçalho quando não há 
   prévia e retirada não usam lotes cujo recebimento esteja depois desse
   instante. Se não houver outros lotes válidos suficientes, não há baixa
   parcial nem registro de saída.
+  A consulta `disponivel(sku, data)` usa o saldo atual dos lotes recebidos
+  até essa data UTC e válidos nela; não reconstrói o saldo histórico.
   Use `planejarConsumo(sku, quantidade)` para conferir quais lotes seriam
   separados, sem baixar saldo nem registrar saída. O plano não é uma reserva
   e pode mudar antes da retirada. Veja os [critérios da prévia FEFO](docs/specs/002-prever-separacao-fefo.md).

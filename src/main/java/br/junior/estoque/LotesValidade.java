@@ -129,6 +129,7 @@ public final class LotesValidade {
                 .toList();
     }
 
+    /** Saldo atual dos lotes recebidos até a data UTC e válidos nela; não reconstrói saldo histórico. */
     public synchronized int disponivel(String sku, LocalDate data) {
         var produto = catalogo.obterProduto(sku);
         Objects.requireNonNull(data);
@@ -138,6 +139,7 @@ public final class LotesValidade {
     private long disponivelExato(String sku, LocalDate data) {
         return lotes.values().stream()
                 .filter(l -> l.sku().equals(sku) && !l.vencido(data))
+                .filter(l -> !LocalDate.ofInstant(l.recebidoEm(), ZoneOffset.UTC).isAfter(data))
                 .mapToLong(Lote::saldo).sum();
     }
 
