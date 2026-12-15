@@ -49,6 +49,25 @@ class RelatoriosEstoqueTest {
                 relatorios.exportarReposicaoCsv());
     }
 
+    @Test void exportaSomenteOsEventosNoPeriodoESkuELocal() {
+        estoque.receber("A", "L1", 6, "NF-A");
+        estoque.receber("A", "L2", 2, "NF-B");
+        estoque.receber("B", "L1", 4, "NF-C");
+        var instante = CLOCK.instant();
+        var completo = relatorios.exportarEventosCsv();
+        var isolado = relatorios.exportarEventosCsv("a", "l1", instante, instante);
+        assertEquals(2, isolado.lines().count());
+        assertTrue(isolado.contains("NF-A"));
+        assertFalse(isolado.contains("NF-B"));
+        assertFalse(isolado.contains("NF-C"));
+        assertEquals(completo, relatorios.exportarEventosCsv(null, null, instante, instante));
+        assertEquals(1, relatorios.exportarEventosCsv(null, null,
+                instante.minusSeconds(1), instante.minusSeconds(1)).lines().count());
+        assertThrows(IllegalArgumentException.class,
+                () -> relatorios.exportarEventosCsv(null, null, instante, instante.minusSeconds(1)));
+        assertEquals(completo, relatorios.exportarEventosCsv());
+    }
+
     @Test void resumoVazioTemZeroUnidades() {
         var r = relatorios.resumo();
         assertEquals(2, r.produtosAtivos());
