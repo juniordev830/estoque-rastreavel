@@ -27,6 +27,16 @@ class LotesValidadeTest {
         lotes = new LotesValidade(catalogo, CLOCK);
     }
 
+    @Test void disponibilidadePorDataNaoContaLoteAntesDoRecebimentoUtc() {
+        lotes.receber("A", "L1", HOJE.plusDays(2), 4);
+        assertEquals(0, lotes.disponivel("A", HOJE.minusDays(1)));
+        assertEquals(4, lotes.disponivel("A", HOJE));
+        lotes.consumir("A", 1, "SAÍDA FICTÍCIA");
+        assertEquals(3, lotes.disponivel("A", HOJE));
+        assertEquals(3, lotes.disponivel("A", HOJE.plusDays(2)));
+        assertEquals(0, lotes.disponivel("A", HOJE.plusDays(3)));
+    }
+
     @Test void cadastraLoteNormalizado() {
         var l = lotes.receber("a", " lote-1 ", HOJE.plusDays(5), 10);
         assertEquals("A", l.sku());
