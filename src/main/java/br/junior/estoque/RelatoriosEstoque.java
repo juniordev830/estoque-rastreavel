@@ -115,9 +115,18 @@ public final class RelatoriosEstoque {
     }
 
     public String exportarEventosCsv() {
+        return gerarEventosCsv(estoque.historico(null, null));
+    }
+
+    /** Exporta o recorte inclusivo, mantendo o cabeçalho e a ordem do histórico. */
+    public String exportarEventosCsv(String sku, String local, Instant inicio, Instant fim) {
+        return gerarEventosCsv(estoque.historicoNoPeriodo(sku, local, inicio, fim));
+    }
+
+    private String gerarEventosCsv(List<EstoqueLocalizado.Evento> eventos) {
         var linhas = new StringBuilder();
         linhas.append("sequencia;quando;tipo;sku;local;quantidade;referencia;saldo_apos\n");
-        for (var evento : estoque.historico(null, null)) {
+        for (var evento : eventos) {
             linhas.append(evento.sequencia()).append(';')
                     .append(evento.quando()).append(';')
                     .append(evento.tipo()).append(';')

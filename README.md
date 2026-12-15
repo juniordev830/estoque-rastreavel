@@ -20,6 +20,9 @@ Para auditar um período sem percorrer todo o relatório no cliente, use
 `estoque.historicoNoPeriodo(sku, local, inicio, fim)`. Os limites são
 `Instant` inclusivos; use `null` para não filtrar por SKU ou local.
 Os eventos são retornados em ordem de registro, sem alterar o estoque.
+Use `relatorios.exportarEventosCsv(sku, local, inicio, fim)` para exportar
+o mesmo recorte, com o mesmo cabeçalho do CSV completo. Se não houver eventos
+no período, a saída contém somente o cabeçalho.
 
 ## Requisitos e execução
 
