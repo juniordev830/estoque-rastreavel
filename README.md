@@ -36,26 +36,23 @@ O CI executa os testes em cada push e pull request. A suíte utiliza JUnit 5, `C
 
 ## Exemplo de uso
 
-```java
-import br.junior.estoque.*;
-import java.math.BigDecimal;
+Na raiz de um clone, rode o [exemplo completo](examples/PrimeiroEstoque.java)
+com os mesmos JDK 17 e Maven dos testes. Não é preciso instalar Oracle,
+configurar credenciais ou criar arquivos de dados.
 
-var catalogo = new CatalogoProdutos();
-catalogo.cadastrarProduto("MOUSE-01", "Mouse USB", "Periféricos",
-        CatalogoProdutos.Unidade.UNIDADE, 5, 20, new BigDecimal("35.90"));
+```bash
+mvn -B compile
+java --class-path target/classes examples/PrimeiroEstoque.java
+```
 
-var estoque = new EstoqueLocalizado(catalogo);
-estoque.cadastrarLocal("DEP", "Depósito principal");
-estoque.cadastrarLocal("LOJA", "Ponto de venda");
-estoque.receber("MOUSE-01", "DEP", 15, "NF-100");
-estoque.transferir("MOUSE-01", "DEP", "LOJA", 5, "TR-10");
+O exemplo recebe 15 unidades no depósito, transfere 5 para a loja e atende
+uma reserva de 2 unidades na loja. O CSV deve mostrar 10 no depósito e 3
+na loja, ambas as posições com zero unidades reservadas:
 
-var reserva = estoque.reservar("MOUSE-01", "LOJA", 2, "PED-001");
-estoque.atenderReserva(reserva.id());
-
-var relatorios = new RelatoriosEstoque(catalogo, estoque);
-System.out.println(relatorios.resumo());
-System.out.println(relatorios.exportarPosicoesCsv());
+```csv
+sku;produto;local;fisico;reservado;disponivel;custo_unitario
+"MOUSE-01";"Mouse USB";"DEP";10;0;10;35.90
+"MOUSE-01";"Mouse USB";"LOJA";3;0;3;35.90
 ```
 
 Para preparar a lista de compras em uma planilha, use
