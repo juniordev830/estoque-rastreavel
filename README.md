@@ -24,6 +24,30 @@ Use `relatorios.exportarEventosCsv(sku, local, inicio, fim)` para exportar
 o mesmo recorte, com o mesmo cabeçalho do CSV completo. Se não houver eventos
 no período, a saída contém somente o cabeçalho.
 
+## Arquitetura e fluxo de dados
+
+```mermaid
+flowchart TD
+    app["Aplicação Java"] --> legado["EstoqueService: entradas, saídas e histórico"]
+    app --> estoque["EstoqueLocalizado: posições, reservas e eventos"]
+    app --> lotes["LotesValidade: consumo por vencimento"]
+    catalogo["CatalogoProdutos: cadastro de SKUs"] --> estoque
+    catalogo --> lotes
+    catalogo --> rel["RelatoriosEstoque: CSV e Markdown"]
+    estoque --> rel
+    app --> snapshot["SnapshotPosicaoOracle: captura explícita por JDBC"]
+    snapshot --> banco["Oracle opcional"]
+```
+
+O [serviço original](src/main/java/br/junior/estoque/EstoqueService.java)
+continua independente. O [estoque por local](src/main/java/br/junior/estoque/EstoqueLocalizado.java)
+e o [controle de lotes](src/main/java/br/junior/estoque/LotesValidade.java)
+usam o catálogo, mas mantêm estados próprios. Os
+[relatórios](src/main/java/br/junior/estoque/RelatoriosEstoque.java)
+consultam o catálogo e o estoque por local. O
+[adaptador Oracle](src/main/java/br/junior/estoque/SnapshotPosicaoOracle.java)
+grava só a captura que o chamador envia; não sincroniza as movimentações.
+
 ## Requisitos e execução
 
 JDK 17 e Maven. Execute na raiz:
