@@ -28,15 +28,39 @@ no período, a saída contém somente o cabeçalho.
 
 ```mermaid
 flowchart TD
-    app["Aplicação Java"] --> legado["EstoqueService: entradas, saídas e histórico"]
-    app --> estoque["EstoqueLocalizado: posições, reservas e eventos"]
-    app --> lotes["LotesValidade: consumo por vencimento"]
-    catalogo["CatalogoProdutos: cadastro de SKUs"] --> estoque
-    catalogo --> lotes
-    catalogo --> rel["RelatoriosEstoque: CSV e Markdown"]
-    estoque --> rel
-    app --> snapshot["SnapshotPosicaoOracle: captura explícita por JDBC"]
-    snapshot --> banco["Oracle opcional"]
+    app(["Aplicação Java"])
+    subgraph core["DOMÍNIO DO ESTOQUE"]
+        legado("Histórico independente<br/>EstoqueService.java")
+        estoque("Posições e reservas<br/>EstoqueLocalizado.java")
+        lotes("Consumo por validade<br/>LotesValidade.java")
+        catalogo("Cadastro de SKUs<br/>CatalogoProdutos.java")
+    end
+    subgraph output["RELATÓRIOS"]
+        rel("CSV e Markdown<br/>RelatoriosEstoque.java")
+    end
+    subgraph storage["PERSISTÊNCIA OPCIONAL"]
+        snapshot("Captura de posições<br/>SnapshotPosicaoOracle.java")
+        banco[("Oracle")]
+    end
+    app -->|"registra movimentos"| legado
+    app -->|"opera por local"| estoque
+    app -->|"controla lotes"| lotes
+    estoque -->|"consulta SKUs"| catalogo
+    lotes -->|"consulta SKUs"| catalogo
+    rel -->|"lê produtos"| catalogo
+    rel -->|"lê posições e eventos"| estoque
+    app -.->|"envia captura explícita"| snapshot
+    snapshot -->|"grava via JDBC"| banco
+    classDef coreCard fill:#f0f4ff,stroke:#5975a2,color:#17243b
+    classDef outputCard fill:#effbf4,stroke:#537b66,color:#17243b
+    classDef storageCard fill:#fff6eb,stroke:#95664c,color:#17243b
+    class legado,estoque,lotes,catalogo coreCard
+    class rel outputCard
+    class snapshot,banco storageCard
+    style core fill:#dce7fa,stroke:#5975a2,color:#17243b,rx:12px,ry:12px
+    style output fill:#dceee5,stroke:#537b66,color:#17243b,rx:12px,ry:12px
+    style storage fill:#f5e6d9,stroke:#95664c,color:#17243b,rx:12px,ry:12px
+    linkStyle default stroke:#806b99,stroke-width:1.3px
 ```
 
 O [serviço original](src/main/java/br/junior/estoque/EstoqueService.java)
