@@ -121,8 +121,10 @@ public final class CatalogoProdutos {
         return texto;
     }
 
-    private void auditar(String entidade, String codigo, String acao) {
-        auditoria.add(new AlteracaoCatalogo(clock.instant(), entidade, codigo, acao));
+    // Prepare the event before mutating the catalog: a failing Clock must not
+    // leave a change that was reported as unsuccessful and is missing from the audit.
+    private AlteracaoCatalogo prepararAuditoria(String entidade, String codigo, String acao) {
+        return new AlteracaoCatalogo(clock.instant(), entidade, codigo, acao);
     }
 
     public synchronized Produto cadastrarProduto(String sku, String nome, String categoria,
@@ -131,8 +133,9 @@ public final class CatalogoProdutos {
                 custo, true, clock.instant());
         if (produtos.containsKey(produto.sku()))
             throw new IllegalStateException("SKU já cadastrado");
+        var evento = new AlteracaoCatalogo(produto.criadoEm(), "Produto", produto.sku(), "Criado");
         produtos.put(produto.sku(), produto);
-        auditar("Produto", produto.sku(), "Criado");
+        auditoria.add(evento);
         return produto;
     }
 
@@ -141,8 +144,9 @@ public final class CatalogoProdutos {
         var anterior = obterProduto(sku);
         var atualizado = new Produto(anterior.sku(), nome, categoria, unidade,
                 minimo, maximo, custo, anterior.ativo(), anterior.criadoEm());
+        var evento = prepararAuditoria("Produto", atualizado.sku(), "Atualizado");
         produtos.put(atualizado.sku(), atualizado);
-        auditar("Produto", atualizado.sku(), "Atualizado");
+        auditoria.add(evento);
         return atualizado;
     }
 
@@ -152,8 +156,9 @@ public final class CatalogoProdutos {
                 anterior.categoria(), anterior.unidade(), anterior.estoqueMinimo(),
                 anterior.estoqueMaximo(), anterior.custoUnitario(), ativo,
                 anterior.criadoEm());
+        var evento = prepararAuditoria("Produto", atualizado.sku(), ativo ? "Ativado" : "Desativado");
         produtos.put(atualizado.sku(), atualizado);
-        auditar("Produto", atualizado.sku(), ativo ? "Ativado" : "Desativado");
+        auditoria.add(evento);
         return atualizado;
     }
 
@@ -182,8 +187,9 @@ public final class CatalogoProdutos {
         var fornecedor = new Fornecedor(codigo, nome, email, true);
         if (fornecedores.containsKey(fornecedor.codigo()))
             throw new IllegalStateException("Fornecedor já cadastrado");
+        var evento = prepararAuditoria("Fornecedor", fornecedor.codigo(), "Criado");
         fornecedores.put(fornecedor.codigo(), fornecedor);
-        auditar("Fornecedor", fornecedor.codigo(), "Criado");
+        auditoria.add(evento);
         return fornecedor;
     }
 
@@ -191,8 +197,9 @@ public final class CatalogoProdutos {
             String email, boolean ativo) {
         var anterior = obterFornecedor(codigo);
         var atualizado = new Fornecedor(anterior.codigo(), nome, email, ativo);
+        var evento = prepararAuditoria("Fornecedor", atualizado.codigo(), "Atualizado");
         fornecedores.put(atualizado.codigo(), atualizado);
-        auditar("Fornecedor", atualizado.codigo(), "Atualizado");
+        auditoria.add(evento);
         return atualizado;
     }
 
@@ -209,19 +216,23 @@ public final class CatalogoProdutos {
         var fornecedor = obterFornecedor(codigoFornecedor);
         if (!produto.ativo() || !fornecedor.ativo())
             throw new IllegalStateException("Produto e fornecedor devem estar ativos");
-        var vinculos = fornecimento.computeIfAbsent(produto.sku(), k -> new HashSet<>());
-        if (!vinculos.add(fornecedor.codigo()))
+        var vinculos = fornecimento.get(produto.sku());
+        if (vinculos != null && vinculos.contains(fornecedor.codigo()))
             throw new IllegalStateException("Fornecedor já vinculado");
-        auditar("Fornecimento", produto.sku(), "Vinculado:" + fornecedor.codigo());
+        var evento = prepararAuditoria("Fornecimento", produto.sku(), "Vinculado:" + fornecedor.codigo());
+        fornecimento.computeIfAbsent(produto.sku(), k -> new HashSet<>()).add(fornecedor.codigo());
+        auditoria.add(evento);
     }
 
     public synchronized void desvincularFornecedor(String sku, String codigoFornecedor) {
         var produto = obterProduto(sku);
         var fornecedor = obterFornecedor(codigoFornecedor);
         var vinculos = fornecimento.get(produto.sku());
-        if (vinculos == null || !vinculos.remove(fornecedor.codigo()))
+        if (vinculos == null || !vinculos.contains(fornecedor.codigo()))
             throw new java.util.NoSuchElementException("Vínculo não encontrado");
-        auditar("Fornecimento", produto.sku(), "Desvinculado:" + fornecedor.codigo());
+        var evento = prepararAuditoria("Fornecimento", produto.sku(), "Desvinculado:" + fornecedor.codigo());
+        vinculos.remove(fornecedor.codigo());
+        auditoria.add(evento);
     }
 
     public synchronized List<Fornecedor> fornecedoresDe(String sku) {
