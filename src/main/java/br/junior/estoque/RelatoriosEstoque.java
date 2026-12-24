@@ -164,9 +164,20 @@ public final class RelatoriosEstoque {
     }
 
     private static String escaparMarkdown(String texto) {
-        return texto.replace("\\", "\\\\")
-                .replace("|", "\\|")
-                .replace("\r", " ")
-                .replace("\n", " ");
+        var saida = new StringBuilder();
+        for (int i = 0; i < texto.length(); i++) {
+            char c = texto.charAt(i);
+            switch (c) {
+                case '&' -> saida.append("&amp;");
+                case '<' -> saida.append("&lt;");
+                case '>' -> saida.append("&gt;");
+                case '\r', '\n' -> saida.append(' ');
+                default -> {
+                    if ("\\|[]()*_!`~".indexOf(c) >= 0) saida.append('\\');
+                    saida.append(c);
+                }
+            }
+        }
+        return saida.toString();
     }
 }

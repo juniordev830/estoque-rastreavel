@@ -206,6 +206,18 @@ class RelatoriosEstoqueTest {
         assertTrue(relatorios.relatorioMarkdown().contains("Teclado \\| Especial"));
     }
 
+    @Test void markdownNaoInterpretaHtmlOuLinksDoCatalogo() {
+        var nome = "<img src=x> [link](https://example.invalid) & *nome*";
+        catalogo.atualizarProduto("A", nome, "TI",
+                CatalogoProdutos.Unidade.UNIDADE, 5, 20, new BigDecimal("10.50"));
+        var texto = relatorios.relatorioMarkdown();
+        assertFalse(texto.contains("<img"));
+        assertFalse(texto.contains("[link]("));
+        assertTrue(texto.contains("&lt;img src=x&gt;"));
+        assertTrue(texto.contains("&amp;"));
+        assertEquals(nome, catalogo.obterProduto("A").nome());
+    }
+
     @Test void relatorioNaoAlteraEstoque() {
         estoque.receber("A", "L1", 10, "NF");
         relatorios.resumo();
