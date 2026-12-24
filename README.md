@@ -36,7 +36,7 @@ flowchart TD
         catalogo("Cadastro de SKUs e auditoria<br/>CatalogoProdutos.java")
     end
     subgraph output["RELATÓRIOS"]
-        rel("CSV e Markdown<br/>RelatoriosEstoque.java")
+        rel("CSV e Markdown com escape<br/>RelatoriosEstoque.java")
     end
     subgraph storage["PERSISTÊNCIA OPCIONAL"]
         snapshot("Captura de posições<br/>SnapshotPosicaoOracle.java")
@@ -203,3 +203,13 @@ O [guia de validação](docs/GUIA_DE_VALIDACAO.md) contém testes de regressão,
 Qual invariante deve ligar saldo físico, quantidade reservada e estoque disponível? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+
+## Candidato interno e proteção de relatórios
+
+O Markdown escapa HTML e sintaxe de links nos campos do catálogo, sem
+modificar nomes ou dados originais. Use um renderizador seguro; isso não
+constitui sanitização de HTML renderizado. Consulte o
+[guia do candidato 0.1.0](docs/CANDIDATO.md) para gerar ZIP de fontes
+reproduzível, testar o consumidor extraído e medir relatórios sem Oracle.
+A licença autoral permanece indefinida; não é distribuição comercial.
