@@ -4,20 +4,24 @@
 
 Movimentos, reservas e estoque por localização. EstoqueService mantém os movimentos básicos. CatalogoProdutos e EstoqueLocalizado introduzem metadados e localização com histórico de eventos.
 
-**Tecnologias identificadas** · Java.
+**Tecnologias identificadas** · Java 17, Maven e JDBC (Oracle opcional).
 
-**Revisão de referência** · `d4c654759f5d`.
+**Revisão de base** · `447dad26be70`, com atualização da auditoria de catálogo.
 
 ## Mapa do código
 
 | Caminho | Papel de leitura | Símbolos selecionados |
 | --- | --- | --- |
-| [src/main/java/br/junior/estoque/CatalogoProdutos.java](../src/main/java/br/junior/estoque/CatalogoProdutos.java) | Implementação | `CatalogoProdutos`, `Unidade`, `Produto`, `Fornecedor`, `AlteracaoCatalogo`, `auditar`, `precisaRepor`, `quantidadeSugerida`, `validarCodigo` |
+| [src/main/java/br/junior/estoque/CatalogoProdutos.java](../src/main/java/br/junior/estoque/CatalogoProdutos.java) | Implementação | `CatalogoProdutos`, `Unidade`, `Produto`, `Fornecedor`, `AlteracaoCatalogo`, `prepararAuditoria`, `precisaRepor`, `quantidadeSugerida`, `validarCodigo` |
 | [src/main/java/br/junior/estoque/EstoqueLocalizado.java](../src/main/java/br/junior/estoque/EstoqueLocalizado.java) | Implementação | `EstoqueLocalizado`, `Local`, `Posicao`, `EstadoReserva`, `Reserva`, `TipoEvento`, `Evento`, `Chave`, `exigirQuantidade` |
 | [src/main/java/br/junior/estoque/EstoqueService.java](../src/main/java/br/junior/estoque/EstoqueService.java) | Implementação | `EstoqueService`, `movimentar`, `registrarEntrada`, `registrarSaida`, `saldo`, `historico` |
 | [src/main/java/br/junior/estoque/LotesValidade.java](../src/main/java/br/junior/estoque/LotesValidade.java) | Implementação | `LotesValidade`, `Lote`, `ConsumoLote`, `Chave`, `vencido`, `venceAte`, `hoje`, `chave`, `receber` |
 | [src/main/java/br/junior/estoque/Movimentacao.java](../src/main/java/br/junior/estoque/Movimentacao.java) | Implementação | `Movimentacao`, `TipoMovimento` |
 | [src/main/java/br/junior/estoque/RelatoriosEstoque.java](../src/main/java/br/junior/estoque/RelatoriosEstoque.java) | Implementação | `RelatoriosEstoque`, `Reposicao`, `Resumo`, `resumo`, `sugestoesReposicao`, `posicoesCriticas`, `csv`, `exportarPosicoesCsv`, `exportarEventosCsv` |
+| [src/main/java/br/junior/estoque/SnapshotPosicaoOracle.java](../src/main/java/br/junior/estoque/SnapshotPosicaoOracle.java) | Persistência opcional | `Captura`, `registrar`, `consultar` |
+
+Cada alteração no catálogo prepara a auditoria antes da mutação, evitando
+que uma falha de relógio deixe o estado alterado sem o evento correspondente.
 
 ## Configuração e referências
 

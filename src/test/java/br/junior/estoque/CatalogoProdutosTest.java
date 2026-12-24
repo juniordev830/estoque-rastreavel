@@ -6,6 +6,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class CatalogoProdutosTest {
@@ -176,5 +178,85 @@ class CatalogoProdutosTest {
         assertEquals("Criado", eventos.get(0).acao());
         assertEquals("Desativado", eventos.get(1).acao());
         assertThrows(UnsupportedOperationException.class, eventos::clear);
+    }
+    private static final class RelogioDeTeste extends Clock {
+        int leituras;
+        int falharNaLeitura = Integer.MAX_VALUE;
+
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zona) {
+            return Clock.fixed(instant(), zona);
+        }
+
+        @Override public Instant instant() {
+            int leitura = ++leituras;
+            if (leitura >= falharNaLeitura) throw new IllegalStateException("Relógio indisponível");
+            return CLOCK.instant().plusSeconds(leitura);
+        }
+    }
+
+    private static CatalogoProdutos.Produto cadastrar(CatalogoProdutos destino, String sku) {
+        return destino.cadastrarProduto(sku, "Mouse", "TI",
+                CatalogoProdutos.Unidade.UNIDADE, 3, 15, new BigDecimal("25.50"));
+    }
+
+    @Test void cadastroDeProdutoUsaMesmoInstanteNaAuditoria() {
+        var clock = new RelogioDeTeste();
+        var destino = new CatalogoProdutos(clock);
+        clock.falharNaLeitura = 2;
+        var produto = cadastrar(destino, "A");
+        assertEquals(1, clock.leituras);
+        assertEquals(produto.criadoEm(), destino.auditoria().get(0).quando());
+    }
+
+    @Test void falhaDoRelogioNaoAlteraProdutosFornecedoresOuAuditoria() {
+        var clock = new RelogioDeTeste();
+        var destino = new CatalogoProdutos(clock);
+        var produto = cadastrar(destino, "A");
+        var fornecedor = destino.cadastrarFornecedor("F", "Fornecedor", "a@exemplo.com");
+        var antes = destino.auditoria();
+        clock.falharNaLeitura = clock.leituras + 1;
+
+        assertThrows(IllegalStateException.class, () -> cadastrar(destino, "B"));
+        assertThrows(IllegalStateException.class, () ->
+                destino.atualizarProduto("A", "Novo", "TI", CatalogoProdutos.Unidade.CAIXA,
+                        1, 10, BigDecimal.TEN));
+        assertThrows(IllegalStateException.class, () -> destino.alterarAtivo("A", false));
+        assertThrows(IllegalStateException.class, () ->
+                destino.cadastrarFornecedor("G", "Outro", "g@exemplo.com"));
+        assertThrows(IllegalStateException.class, () ->
+                destino.atualizarFornecedor("F", "Novo", "b@exemplo.com", false));
+
+        assertAll(
+                () -> assertEquals(List.of(produto), destino.listarProdutos(null, null, null)),
+                () -> assertEquals(List.of(fornecedor), destino.listarFornecedores(false)),
+                () -> assertEquals(antes, destino.auditoria()));
+        clock.falharNaLeitura = Integer.MAX_VALUE;
+        cadastrar(destino, "B");
+        assertEquals(antes.size() + 1, destino.auditoria().size());
+    }
+
+    @Test void falhaDoRelogioNaoAlteraVinculosNemAuditoria() {
+        var clock = new RelogioDeTeste();
+        var destino = new CatalogoProdutos(clock);
+        cadastrar(destino, "A");
+        var fornecedor = destino.cadastrarFornecedor("F", "Fornecedor", "f@exemplo.com");
+        destino.cadastrarFornecedor("G", "Outro", "g@exemplo.com");
+        destino.vincularFornecedor("A", "F");
+        var antes = destino.auditoria();
+        clock.falharNaLeitura = clock.leituras + 1;
+
+        assertThrows(IllegalStateException.class, () -> destino.vincularFornecedor("A", "G"));
+        assertThrows(IllegalStateException.class, () -> destino.desvincularFornecedor("A", "F"));
+        assertAll(
+                () -> assertEquals(List.of(fornecedor), destino.fornecedoresDe("A")),
+                () -> assertEquals(antes, destino.auditoria()));
+
+        clock.falharNaLeitura = Integer.MAX_VALUE;
+        destino.desvincularFornecedor("A", "F");
+        destino.vincularFornecedor("A", "G");
+        assertEquals(List.of("G"), destino.fornecedoresDe("A").stream()
+                .map(CatalogoProdutos.Fornecedor::codigo).toList());
+        assertEquals(antes.size() + 2, destino.auditoria().size());
     }
 }

@@ -33,7 +33,7 @@ flowchart TD
         legado("Histórico independente<br/>EstoqueService.java")
         estoque("Posições e reservas<br/>EstoqueLocalizado.java")
         lotes("Consumo por validade<br/>LotesValidade.java")
-        catalogo("Cadastro de SKUs<br/>CatalogoProdutos.java")
+        catalogo("Cadastro de SKUs e auditoria<br/>CatalogoProdutos.java")
     end
     subgraph output["RELATÓRIOS"]
         rel("CSV e Markdown<br/>RelatoriosEstoque.java")
@@ -80,7 +80,7 @@ JDK 17 e Maven. Execute na raiz:
 mvn -B test
 ```
 
-O CI executa os testes em cada push e pull request. A suíte utiliza JUnit 5, `Clock` fixo para datas determinísticas e verifica fluxos normais, falhas, atomicidade, histórico, segurança de CSV e casos de borda.
+O CI executa os testes unitários e a integração com Oracle descartável em cada push e pull request. A suíte utiliza JUnit 5, `Clock` fixo para datas determinísticas e verifica fluxos normais, falhas, atomicidade, histórico, segurança de CSV e casos de borda.
 
 ## Exemplo de uso
 
@@ -112,6 +112,9 @@ A exportação não altera o estoque e retorna só o cabeçalho quando não há 
 ## Regras e segurança
 
 - Quantidades devem ser positivas; saldos não podem ficar negativos.
+- O catálogo prepara o evento de auditoria antes de modificar produtos,
+  fornecedores ou vínculos. Se o relógio falhar, a alteração não é aplicada
+  nem registrada; o cadastro do produto usa o mesmo instante de criação e de auditoria.
 - Reservas diminuem o **disponível**, mas não o físico até o atendimento.
 - Transferências verificam origem e destino antes de alterar ambos.
 - No estoque por depósito, os dois registros de uma transferência compartilham
@@ -147,7 +150,7 @@ A exportação não altera o estoque e retorna só o cabeçalho quando não há 
 
 **Os módulos `EstoqueLocalizado` e `LotesValidade` são independentes.** Para uma aplicação que use ambos, a sincronização transacional entre movimentos físicos e lotes deverá ser implementada em uma camada de aplicação; não presuma que o saldo de lotes se atualiza automaticamente quando um depósito recebe ou transfere itens.
 
-Os dados permanecem **em memória** e desaparecem ao encerrar o processo. Não há banco de dados, API HTTP, autenticação, interface, multiempresa nem persistência. Os serviços sincronizam operações dentro de cada instância, mas não oferecem transações distribuídas entre módulos. O valor de estoque é uma estimativa baseada no custo cadastrado, não uma avaliação contábil completa.
+O catálogo, os movimentos, as reservas e os lotes permanecem **em memória** e desaparecem ao encerrar o processo. Não há API HTTP, autenticação, interface, multiempresa nem persistência transacional do estoque; somente a captura explícita de uma posição pode ser persistida pelo adaptador Oracle opcional. Os serviços sincronizam operações dentro de cada instância, mas não oferecem transações distribuídas entre módulos. O valor de estoque é uma estimativa baseada no custo cadastrado, não uma avaliação contábil completa.
 
 ## Snapshot opcional em Oracle
 
