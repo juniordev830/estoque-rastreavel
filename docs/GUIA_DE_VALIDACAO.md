@@ -2,25 +2,41 @@
 
 ## O que o código faz
 
-Biblioteca Java 17 de entradas/saídas de estoque em memória, com histórico de movimentações.
+Biblioteca Java 17 de entradas/saídas de estoque em memória, com catálogo, histórico de movimentações, reservas, lotes e relatórios. A persistência Oracle é opcional e guarda apenas snapshots de posições enviados explicitamente pelo chamador.
 
 ## Arquivos de referência
 
-`src/main/java/br/junior/estoque/EstoqueService.java`, `Movimentacao.java` e respectivo teste JUnit.
+- `EstoqueService.java` e `Movimentacao.java`: serviço original e histórico.
+- `CatalogoProdutos.java`: catálogo normalizado, fornecedores, vínculos e auditoria.
+- `EstoqueLocalizado.java`, `LotesValidade.java`, `RelatoriosEstoque.java`: operações por depósito, FEFO e relatórios.
+- `SnapshotPosicaoOracle.java`: adaptador JDBC e suas restrições em schema descartável.
 
 ## Executar verificações
 
-`mvn -B test`.
+```bash
+mvn -B test
+mvn -B package
+java --class-path target/classes examples/PrimeiroEstoque.java
+```
+
+O exemplo deve mostrar 10 unidades no depósito e 3 na loja após o
+atendimento de uma reserva de 2 unidades. O teste Oracle separado
+(`bash scripts/testar-oracle.sh`) requer Docker, Maven, Java 17 e OpenSSL;
+ele não é executado pelos testes unitários nem deve acessar banco real.
 
 Use ambiente local e dados fictícios. O CI complementa, mas não substitui a inspeção do comportamento e das entradas de fronteira.
 
 ## Testes que não podem regredir
 
 Testar saída acima do saldo, entrada com overflow, nome de produto em branco, snapshots imutáveis e saldo depois de erro.
+Em `CatalogoProdutosTest`, um relógio que falha de forma determinística
+deve preservar produtos, fornecedores, vínculos e auditoria. O evento de
+criação do produto deve usar exatamente o instante de criação e apenas
+uma leitura do relógio.
 
 ## Próxima melhoria útil
 
-Adicionar catálogo e persistência transacional; não tratar o serviço em memória como estoque multiusuário.
+Se o escopo for ampliado, avaliar persistência transacional de catálogo, saldos, reservas e lotes. Não tratar o serviço em memória ou o snapshot opcional como estoque multiusuário persistente.
 
 ### Antes de abrir PR
 

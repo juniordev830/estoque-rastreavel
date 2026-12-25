@@ -35,17 +35,17 @@ flowchart TD
             legado("Histórico independente<br/>EstoqueService.java")
             estoque("Posições e reservas<br/>EstoqueLocalizado.java")
             lotes("Consumo por validade<br/>LotesValidade.java")
-            catalogo("Cadastro de SKUs<br/>CatalogoProdutos.java")
+            catalogo("Cadastro de SKUs e auditoria<br/>CatalogoProdutos.java")
         end
         subgraph output["RELATÓRIOS"]
-            rel("Exportação CSV e Markdown<br/>RelatoriosEstoque.java")
+            rel("CSV e Markdown com escape<br/>RelatoriosEstoque.java")
         end
         subgraph storage["PERSISTÊNCIA OPCIONAL"]
-            snapshot("Captura explícita de uma posição<br/>SnapshotPosicaoOracle.java")
+            snapshot("Captura de posições<br/>SnapshotPosicaoOracle.java")
             banco[("Oracle")]
         end
         app -->|"registra movimentos"| legado
-        app -->|"movimenta e reserva por local"| estoque
+        app -->|"opera por local"| estoque
         app -->|"controla lotes"| lotes
         estoque -->|"consulta SKUs"| catalogo
         lotes -->|"consulta SKUs"| catalogo
@@ -54,7 +54,6 @@ flowchart TD
         app -.->|"envia captura explícita"| snapshot
         snapshot -->|"grava via JDBC"| banco
     end
-
     classDef coreCard fill:#f0f4ff,stroke:#5975a2,color:#17243b
     classDef outputCard fill:#effbf4,stroke:#537b66,color:#17243b
     classDef storageCard fill:#fff6eb,stroke:#95664c,color:#17243b
@@ -64,6 +63,7 @@ flowchart TD
     style core fill:#dce7fa,stroke:#5975a2,color:#17243b,rx:12px,ry:12px
     style output fill:#dceee5,stroke:#537b66,color:#17243b,rx:12px,ry:12px
     style storage fill:#f5e6d9,stroke:#95664c,color:#17243b,rx:12px,ry:12px
+    linkStyle default stroke:#806b99,stroke-width:1.3px
     style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642,rx:14,ry:14
 ```
 
@@ -84,7 +84,7 @@ JDK 17 e Maven. Execute na raiz:
 mvn -B test
 ```
 
-O CI executa os testes em cada push e pull request. A suíte utiliza JUnit 5, `Clock` fixo para datas determinísticas e verifica fluxos normais, falhas, atomicidade, histórico, segurança de CSV e casos de borda.
+O CI executa os testes unitários e a integração com Oracle descartável em cada push e pull request. A suíte utiliza JUnit 5, `Clock` fixo para datas determinísticas e verifica fluxos normais, falhas, atomicidade, histórico, segurança de CSV e casos de borda.
 
 ## Exemplo de uso
 
@@ -116,6 +116,9 @@ A exportação não altera o estoque e retorna só o cabeçalho quando não há 
 ## Regras e segurança
 
 - Quantidades devem ser positivas; saldos não podem ficar negativos.
+- O catálogo prepara o evento de auditoria antes de modificar produtos,
+  fornecedores ou vínculos. Se o relógio falhar, a alteração não é aplicada
+  nem registrada; o cadastro do produto usa o mesmo instante de criação e de auditoria.
 - Reservas diminuem o **disponível**, mas não o físico até o atendimento.
 - Transferências verificam origem e destino antes de alterar ambos.
 - No estoque por depósito, os dois registros de uma transferência compartilham
@@ -151,7 +154,7 @@ A exportação não altera o estoque e retorna só o cabeçalho quando não há 
 
 **Os módulos `EstoqueLocalizado` e `LotesValidade` são independentes.** Para uma aplicação que use ambos, a sincronização transacional entre movimentos físicos e lotes deverá ser implementada em uma camada de aplicação; não presuma que o saldo de lotes se atualiza automaticamente quando um depósito recebe ou transfere itens.
 
-Os dados permanecem **em memória** e desaparecem ao encerrar o processo. Não há banco de dados, API HTTP, autenticação, interface, multiempresa nem persistência. Os serviços sincronizam operações dentro de cada instância, mas não oferecem transações distribuídas entre módulos. O valor de estoque é uma estimativa baseada no custo cadastrado, não uma avaliação contábil completa.
+O catálogo, os movimentos, as reservas e os lotes permanecem **em memória** e desaparecem ao encerrar o processo. Não há API HTTP, autenticação, interface, multiempresa nem persistência transacional do estoque; somente a captura explícita de uma posição pode ser persistida pelo adaptador Oracle opcional. Os serviços sincronizam operações dentro de cada instância, mas não oferecem transações distribuídas entre módulos. O valor de estoque é uma estimativa baseada no custo cadastrado, não uma avaliação contábil completa.
 
 ## Snapshot opcional em Oracle
 
@@ -204,3 +207,13 @@ O [guia de validação](docs/GUIA_DE_VALIDACAO.md) contém testes de regressão,
 Qual invariante deve ligar saldo físico, quantidade reservada e estoque disponível? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+
+## Candidato interno e proteção de relatórios
+
+O Markdown escapa HTML e sintaxe de links nos campos do catálogo, sem
+modificar nomes ou dados originais. Use um renderizador seguro; isso não
+constitui sanitização de HTML renderizado. Consulte o
+[guia do candidato 0.1.0](docs/CANDIDATO.md) para gerar ZIP de fontes
+reproduzível, testar o consumidor extraído e medir relatórios sem Oracle.
+A licença autoral permanece indefinida; não é distribuição comercial.
