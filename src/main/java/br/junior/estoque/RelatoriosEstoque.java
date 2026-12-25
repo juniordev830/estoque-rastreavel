@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.stream.Collectors;
+import java.util.function.Supplier;
 import java.util.List;
 import java.util.Objects;
 
@@ -28,10 +29,26 @@ public final class RelatoriosEstoque {
             java.time.Clock clock) {
         this.catalogo = Objects.requireNonNull(catalogo);
         this.estoque = Objects.requireNonNull(estoque);
+        if (!estoque.usaCatalogo(catalogo))
+            throw new IllegalArgumentException("O relatório deve usar o catálogo do estoque");
         this.clock = Objects.requireNonNull(clock);
     }
 
+    // Mesma ordem das operações de estoque que consultam o catálogo.
+    // Nenhuma consulta libera estes monitores antes de compor sua visão.
+    private <T> T lerConsistente(Supplier<T> leitura) {
+        synchronized (estoque) {
+            synchronized (catalogo) {
+                return leitura.get();
+            }
+        }
+    }
+
     public Resumo resumo() {
+        return lerConsistente(this::calcularResumo);
+    }
+
+    private Resumo calcularResumo() {
         var posicoes = estoque.listarPosicoes(null);
         long fisico = posicoes.stream().mapToLong(EstoqueLocalizado.Posicao::quantidadeFisica).sum();
         long reservado = posicoes.stream().mapToLong(EstoqueLocalizado.Posicao::quantidadeReservada).sum();
@@ -49,6 +66,10 @@ public final class RelatoriosEstoque {
     }
 
     public List<Reposicao> sugestoesReposicao() {
+        return lerConsistente(this::calcularSugestoesReposicao);
+    }
+
+    private List<Reposicao> calcularSugestoesReposicao() {
         var produtos = catalogo.listarProdutos(null, null, true);
         if (produtos.isEmpty()) return List.of();
 
@@ -69,12 +90,14 @@ public final class RelatoriosEstoque {
     }
 
     public List<EstoqueLocalizado.Posicao> posicoesCriticas() {
-        return estoque.listarPosicoes(null).stream()
-                .filter(p -> catalogo.obterProduto(p.sku()).ativo())
-                .filter(p -> p.disponivel() < catalogo.obterProduto(p.sku()).estoqueMinimo())
+        return lerConsistente(() -> estoque.listarPosicoes(null).stream()
+                .filter(p -> {
+                    var produto = catalogo.obterProduto(p.sku());
+                    return produto.ativo() && p.disponivel() < produto.estoqueMinimo();
+                })
                 .sorted(Comparator.comparing(EstoqueLocalizado.Posicao::sku)
                         .thenComparing(EstoqueLocalizado.Posicao::local))
-                .toList();
+                .toList());
     }
 
     private static String csv(String texto) {
@@ -84,11 +107,17 @@ public final class RelatoriosEstoque {
         return "\"" + texto.replace("\"", "\"\"") + "\"";
     }
 
+    private record PosicaoComProduto(EstoqueLocalizado.Posicao posicao, CatalogoProdutos.Produto produto) { }
+
     public String exportarPosicoesCsv() {
+        var posicoes = lerConsistente(() -> estoque.listarPosicoes(null).stream()
+                .map(p -> new PosicaoComProduto(p, catalogo.obterProduto(p.sku())))
+                .toList());
         var linhas = new StringBuilder();
         linhas.append("sku;produto;local;fisico;reservado;disponivel;custo_unitario\n");
-        for (var posicao : estoque.listarPosicoes(null)) {
-            var produto = catalogo.obterProduto(posicao.sku());
+        for (var item : posicoes) {
+            var posicao = item.posicao();
+            var produto = item.produto();
             linhas.append(csv(produto.sku())).append(';')
                     .append(csv(produto.nome())).append(';')
                     .append(csv(posicao.local())).append(';')
@@ -151,8 +180,11 @@ public final class RelatoriosEstoque {
         return linhas.toString();
     }
 
+    private record VisaoMarkdown(Resumo resumo, List<Reposicao> reposicao) { }
+
     public String relatorioMarkdown() {
-        var resumo = resumo();
+        var visao = lerConsistente(() -> new VisaoMarkdown(calcularResumo(), calcularSugestoesReposicao()));
+        var resumo = visao.resumo();
         var linhas = new StringBuilder("# Relatório de Estoque\n\n");
         linhas.append("Gerado em: ").append(resumo.geradoEm()).append("\n\n");
         linhas.append("- Produtos ativos: ").append(resumo.produtosAtivos()).append("\n");
@@ -164,7 +196,7 @@ public final class RelatoriosEstoque {
         linhas.append("## Reposição sugerida\n\n");
         linhas.append("| SKU | Produto | Disponível | Repor | Custo estimado |\n");
         linhas.append("| --- | --- | ---: | ---: | ---: |\n");
-        for (var reposicao : sugestoesReposicao()) {
+        for (var reposicao : visao.reposicao()) {
             linhas.append("| ").append(escaparMarkdown(reposicao.sku()))
                     .append(" | ").append(escaparMarkdown(reposicao.nome()))
                     .append(" | ").append(reposicao.disponivel())

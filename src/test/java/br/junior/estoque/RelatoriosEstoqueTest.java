@@ -28,6 +28,108 @@ class RelatoriosEstoqueTest {
         relatorios = new RelatoriosEstoque(catalogo, estoque, CLOCK);
     }
 
+    @Test void recusaCatalogoDiferenteDoEstoqueMesmoComSkuIgual() {
+        var outro = new CatalogoProdutos(CLOCK);
+        outro.cadastrarProduto("A", "Item de outro catálogo", "TI",
+                CatalogoProdutos.Unidade.UNIDADE, 5, 20, new BigDecimal("900.00"));
+        estoque.receber("A", "L1", 10, "NF");
+        assertThrows(IllegalArgumentException.class, () -> new RelatoriosEstoque(outro, estoque, CLOCK));
+    }
+
+    @Test void resumoPreservaInvarianteDeReservasEmConcorrencia() throws Exception {
+        estoque.receber("A", "L1", 10, "NF");
+        var inicio = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var escritor = pool.submit(() -> {
+                inicio.await();
+                for (int i = 0; i < 1000; i++) {
+                    var reserva = estoque.reservar("A", "L1", 1, "PED");
+                    estoque.cancelarReserva(reserva.id());
+                }
+                return null;
+            });
+            var leitor = pool.submit(() -> {
+                inicio.await();
+                for (int i = 0; i < 1000; i++) {
+                    var resumo = relatorios.resumo();
+                    assertEquals(resumo.reservasAtivas(), resumo.unidadesReservadas(),
+                            "cada reserva ativa desse cenário possui exatamente uma unidade");
+                    assertEquals(10 - resumo.unidadesReservadas(), resumo.unidadesDisponiveis());
+                }
+                return null;
+            });
+            inicio.countDown();
+            escritor.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            leitor.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test void markdownNaoMisturaResumoComReposicaoDeOutroEstado() throws Exception {
+        estoque.receber("A", "L1", 10, "NF");
+        var inicio = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var escritor = pool.submit(() -> {
+                inicio.await();
+                for (int i = 0; i < 1000; i++) {
+                    var reserva = estoque.reservar("A", "L1", 8, "PED");
+                    estoque.cancelarReserva(reserva.id());
+                }
+                return null;
+            });
+            var leitor = pool.submit(() -> {
+                inicio.await();
+                for (int i = 0; i < 1000; i++) {
+                    String markdown = relatorios.relatorioMarkdown();
+                    boolean necessitaRepor = markdown.contains("Unidades disponíveis: 2\n");
+                    assertEquals(necessitaRepor, markdown.contains("| A | Teclado | 2 | 18 |"));
+                }
+                return null;
+            });
+            inicio.countDown();
+            escritor.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            leitor.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test void csvRepeteMetadadosDoMesmoSkuMesmoComAtualizacoes() throws Exception {
+        estoque.receber("A", "L1", 10, "NF");
+        estoque.receber("A", "L2", 1, "NF");
+        var inicio = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var escritor = pool.submit(() -> {
+                inicio.await();
+                for (int i = 0; i < 1000; i++) {
+                    catalogo.atualizarProduto("A", "Versao " + i, "TI",
+                            CatalogoProdutos.Unidade.UNIDADE, 5, 20, BigDecimal.valueOf(i));
+                }
+                return null;
+            });
+            var leitor = pool.submit(() -> {
+                inicio.await();
+                for (int i = 0; i < 1000; i++) {
+                    var linhas = relatorios.exportarPosicoesCsv().lines().toList();
+                    var l1 = linhas.get(1).split(";");
+                    var l2 = linhas.get(2).split(";");
+                    assertEquals(l1[1], l2[1], "nome do SKU deve ser consistente entre depósitos");
+                    assertEquals(l1[6], l2[6], "custo do SKU deve ser consistente entre depósitos");
+                }
+                return null;
+            });
+            inicio.countDown();
+            escritor.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            leitor.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     @Test void exportaReposicaoComReservasECamposProtegidos() {
         catalogo.cadastrarProduto("C", "=Peça; \"especial\"", "TI",
                 CatalogoProdutos.Unidade.UNIDADE, 3, 9, new BigDecimal("1.25"));

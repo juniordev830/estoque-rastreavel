@@ -54,6 +54,14 @@ public class TrilhaReserva {
         estoque.cancelarReserva(b.id());
         estoque.atenderReserva(a.id());
         var report = new RelatoriosEstoque(catalogo, estoque);
+        try {
+            new RelatoriosEstoque(new CatalogoProdutos(), estoque);
+            throw new AssertionError("Catalogo diferente foi aceito");
+        } catch (IllegalArgumentException esperado) { }
+        var resumo = report.resumo();
+        if (resumo.unidadesFisicas() != 4 || resumo.reservasAtivas() != 0
+            || resumo.unidadesReservadas() != 0)
+            throw new AssertionError("Resumo inconsistente apos finalizar reservas");
         var trace = report.exportarEventosRastreaveisCsv().lines().toList();
         var legacy = report.exportarEventosCsv().lines().toList();
         if (!trace.get(0).equals(legacy.get(0) + ";reserva_id")

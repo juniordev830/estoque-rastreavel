@@ -15,7 +15,7 @@ python3 scripts/test_candidate.py
 
 O teste gera dois ZIPs iguais, confere manifesto SHA-256, extrai em diretório
 limpo, compila com javac e executa o consumidor de depósito, transferência e
-reserva, além de validar a trilha por ID de duas reservas idênticas e o CSV rastreável, sem baixar dependências nem conectar a banco. Dentro da extração:
+reserva, além de validar a trilha por ID de duas reservas idênticas, o CSV rastreável e a rejeição de catálogo não associado ao estoque, sem baixar dependências nem conectar a banco. Dentro da extração:
 
 ```sh
 mkdir classes

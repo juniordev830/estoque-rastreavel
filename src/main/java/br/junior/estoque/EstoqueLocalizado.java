@@ -88,6 +88,10 @@ public final class EstoqueLocalizado {
         this.clock = Objects.requireNonNull(clock, "Relógio obrigatório");
     }
 
+    boolean usaCatalogo(CatalogoProdutos candidato) {
+        return catalogo == candidato;
+    }
+
     public synchronized Local cadastrarLocal(String codigo, String descricao) {
         var local = new Local(codigo, descricao, true);
         if (locais.putIfAbsent(local.codigo(), local) != null)
