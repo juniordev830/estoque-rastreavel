@@ -115,17 +115,24 @@ public final class RelatoriosEstoque {
     }
 
     public String exportarEventosCsv() {
-        return gerarEventosCsv(estoque.historico(null, null));
+        return gerarEventosCsv(estoque.historico(null, null), false);
     }
 
     /** Exporta o recorte inclusivo, mantendo o cabeçalho e a ordem do histórico. */
     public String exportarEventosCsv(String sku, String local, Instant inicio, Instant fim) {
-        return gerarEventosCsv(estoque.historicoNoPeriodo(sku, local, inicio, fim));
+        return gerarEventosCsv(estoque.historicoNoPeriodo(sku, local, inicio, fim), false);
     }
 
-    private String gerarEventosCsv(List<EstoqueLocalizado.Evento> eventos) {
+    /** Exporta a trilha correlacionável, acrescentando o ID da reserva ao CSV legado. */
+    public String exportarEventosRastreaveisCsv() {
+        return gerarEventosCsv(estoque.historico(null, null), true);
+    }
+
+    private String gerarEventosCsv(List<EstoqueLocalizado.Evento> eventos, boolean rastreavel) {
         var linhas = new StringBuilder();
-        linhas.append("sequencia;quando;tipo;sku;local;quantidade;referencia;saldo_apos\n");
+        linhas.append("sequencia;quando;tipo;sku;local;quantidade;referencia;saldo_apos");
+        if (rastreavel) linhas.append(";reserva_id");
+        linhas.append('\n');
         for (var evento : eventos) {
             linhas.append(evento.sequencia()).append(';')
                     .append(evento.quando()).append(';')
@@ -134,7 +141,12 @@ public final class RelatoriosEstoque {
                     .append(csv(evento.local())).append(';')
                     .append(evento.quantidade()).append(';')
                     .append(csv(evento.referencia())).append(';')
-                    .append(evento.saldoApos()).append('\n');
+                    .append(evento.saldoApos());
+            if (rastreavel) {
+                linhas.append(';');
+                if (evento.reservaId() != null) linhas.append(evento.reservaId());
+            }
+            linhas.append('\n');
         }
         return linhas.toString();
     }

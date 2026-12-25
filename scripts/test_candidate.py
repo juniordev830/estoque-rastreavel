@@ -37,6 +37,35 @@ class CandidateTest(unittest.TestCase):
                                              cwd=clean, text=True)
             self.assertIn('"MOUSE-01";"Mouse USB";"DEP";10;0;10;', result)
             self.assertIn('"MOUSE-01";"Mouse USB";"LOJA";3;0;3;', result)
+            # Exercise the new opt-in audit contract using the extracted library only.
+            probe = root / "TrilhaReserva.java"
+            probe.write_text("""import br.junior.estoque.*;
+import java.math.BigDecimal;
+public class TrilhaReserva {
+    public static void main(String[] args) {
+        var catalogo = new CatalogoProdutos();
+        catalogo.cadastrarProduto("A", "Item ficticio", "Teste",
+            CatalogoProdutos.Unidade.UNIDADE, 1, 10, BigDecimal.ONE);
+        var estoque = new EstoqueLocalizado(catalogo);
+        estoque.cadastrarLocal("DEP", "Deposito");
+        estoque.receber("A", "DEP", 6, "NF");
+        var a = estoque.reservar("A", "DEP", 2, "PED");
+        var b = estoque.reservar("A", "DEP", 2, "PED");
+        estoque.cancelarReserva(b.id());
+        estoque.atenderReserva(a.id());
+        var report = new RelatoriosEstoque(catalogo, estoque);
+        var trace = report.exportarEventosRastreaveisCsv().lines().toList();
+        var legacy = report.exportarEventosCsv().lines().toList();
+        if (!trace.get(0).equals(legacy.get(0) + ";reserva_id")
+            || !trace.get(4).equals(legacy.get(4) + ";" + b.id())
+            || !trace.get(5).equals(legacy.get(5) + ";" + a.id())
+            || estoque.historicoReserva(a.id()).size() != 2
+            || estoque.historicoReserva(b.id()).size() != 2)
+            throw new AssertionError("Trilha de reserva incorreta");
+    }
+}
+""", encoding="utf-8")
+            subprocess.run([java, "--class-path", str(classes), str(probe)], cwd=clean, check=True)
             subprocess.run([java, "--class-path", str(classes), "examples/MedirRelatorios.java"], cwd=clean, check=True)
             print(f"Candidato interno 2x: {a.stat().st_size} bytes SHA256 {digest}")
 

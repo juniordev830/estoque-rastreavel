@@ -68,6 +68,22 @@ class RelatoriosEstoqueTest {
         assertEquals(completo, relatorios.exportarEventosCsv());
     }
 
+    @Test void csvRastreavelPreservaCsvLegadoEIdentificaReservas() {
+        estoque.receber("A", "L1", 6, "NF");
+        var primeira = estoque.reservar("A", "L1", 2, "PED");
+        var segunda = estoque.reservar("A", "L1", 2, "PED");
+        estoque.cancelarReserva(segunda.id());
+        estoque.atenderReserva(primeira.id());
+
+        var legado = relatorios.exportarEventosCsv().lines().toList();
+        var auditavel = relatorios.exportarEventosRastreaveisCsv().lines().toList();
+        assertEquals(legado.size(), auditavel.size());
+        var ids = java.util.List.of("reserva_id", "", "1", "2", "2", "1");
+        for (int i = 0; i < legado.size(); i++)
+            assertEquals(legado.get(i) + ";" + ids.get(i), auditavel.get(i));
+        assertEquals(legado, relatorios.exportarEventosCsv().lines().toList());
+    }
+
     @Test void resumoVazioTemZeroUnidades() {
         var r = relatorios.resumo();
         assertEquals(2, r.produtosAtivos());
