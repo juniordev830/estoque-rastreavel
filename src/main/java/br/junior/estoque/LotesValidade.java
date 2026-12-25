@@ -84,10 +84,6 @@ public final class LotesValidade {
         this(catalogo, Clock.systemUTC());
     }
 
-    private LocalDate hoje() {
-        return LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);
-    }
-
     private Chave chave(String sku, String numero) {
         var produto = catalogo.obterProduto(sku);
         var lote = CatalogoProdutos.validarCodigo(numero, "Lote");
@@ -214,18 +210,22 @@ public final class LotesValidade {
     public synchronized List<Lote> vencendoEm(int dias) {
         if (dias < 0 || dias > 3650)
             throw new IllegalArgumentException("Intervalo inválido");
-        var data = hoje();
+        var momento = clock.instant();
+        var data = LocalDate.ofInstant(momento, ZoneOffset.UTC);
         return lotes.values().stream()
-                .filter(l -> l.saldo() > 0 && l.venceAte(data, dias))
+                .filter(l -> l.saldo() > 0 && !l.recebidoEm().isAfter(momento))
+                .filter(l -> l.venceAte(data, dias))
                 .sorted(Comparator.comparing(Lote::validade)
                         .thenComparing(Lote::numero))
                 .toList();
     }
 
     public synchronized List<Lote> vencidos() {
-        var data = hoje();
+        var momento = clock.instant();
+        var data = LocalDate.ofInstant(momento, ZoneOffset.UTC);
         return lotes.values().stream()
-                .filter(l -> l.saldo() > 0 && l.vencido(data))
+                .filter(l -> l.saldo() > 0 && !l.recebidoEm().isAfter(momento))
+                .filter(l -> l.vencido(data))
                 .sorted(Comparator.comparing(Lote::validade)
                         .thenComparing(Lote::numero))
                 .toList();

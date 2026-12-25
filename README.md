@@ -34,7 +34,7 @@ flowchart TD
         subgraph core["DOMÍNIO DO ESTOQUE"]
             legado("Histórico independente<br/>EstoqueService.java")
             estoque("Posições e reservas<br/>EstoqueLocalizado.java")
-            lotes("Consumo por validade<br/>LotesValidade.java")
+            lotes("Consumo por validade e alertas UTC<br/>LotesValidade.java")
             catalogo("Cadastro de SKUs e auditoria<br/>CatalogoProdutos.java")
         end
         subgraph output["RELATÓRIOS"]
@@ -147,6 +147,10 @@ A exportação não altera o estoque e retorna só o cabeçalho quando não há 
   prévia e retirada não usam lotes cujo recebimento esteja depois desse
   instante. Se não houver outros lotes válidos suficientes, não há baixa
   parcial nem registro de saída.
+  Os alertas `vencendoEm(dias)` e `vencidos()` usam um único instante UTC
+  por consulta e ignoram lotes recebidos no futuro desse instante, inclusive
+  após recuo de relógio no mesmo dia. O saldo físico e o histórico permanecem
+  inalterados; os alertas não reconstruem um inventário histórico.
   A consulta `disponivel(sku, data)` usa o saldo atual dos lotes recebidos
   até essa data UTC e válidos nela; não reconstrói o saldo histórico.
   Use `planejarConsumo(sku, quantidade)` para conferir quais lotes seriam
