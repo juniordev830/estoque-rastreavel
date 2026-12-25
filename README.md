@@ -38,7 +38,7 @@ flowchart TD
             catalogo("Cadastro de SKUs e auditoria<br/>CatalogoProdutos.java")
         end
         subgraph output["RELATÓRIOS"]
-            rel("CSV e Markdown com escape<br/>RelatoriosEstoque.java")
+            rel("Visão consistente, CSV e Markdown<br/>RelatoriosEstoque.java")
         end
         subgraph storage["PERSISTÊNCIA OPCIONAL"]
             snapshot("Captura de posições<br/>SnapshotPosicaoOracle.java")
@@ -49,7 +49,7 @@ flowchart TD
         app -->|"controla lotes"| lotes
         estoque -->|"consulta SKUs"| catalogo
         lotes -->|"consulta SKUs"| catalogo
-        rel -->|"lê produtos"| catalogo
+        rel -->|"captura metadados do mesmo catálogo"| catalogo
         rel -->|"lê posições e eventos com ID de reserva"| estoque
         app -.->|"envia captura explícita"| snapshot
         snapshot -->|"grava via JDBC"| banco
@@ -72,7 +72,8 @@ continua independente. O [estoque por local](src/main/java/br/junior/estoque/Est
 e o [controle de lotes](src/main/java/br/junior/estoque/LotesValidade.java)
 usam o catálogo, mas mantêm estados próprios. Os
 [relatórios](src/main/java/br/junior/estoque/RelatoriosEstoque.java)
-consultam o catálogo e o estoque por local. O
+consultam o mesmo catálogo associado ao estoque por local, preservando uma
+visão coerente durante as operações concorrentes. O
 [adaptador Oracle](src/main/java/br/junior/estoque/SnapshotPosicaoOracle.java)
 grava só a captura que o chamador envia; não sincroniza as movimentações.
 
@@ -158,6 +159,13 @@ A exportação não altera o estoque e retorna só o cabeçalho quando não há 
   que o emitiu; ele não reserva lotes nem é persistido. Veja os [critérios de confirmação](docs/specs/003-confirmar-plano-fefo.md).
 - Exportações CSV colocam campos entre aspas, duplicam aspas internas e mitigam fórmulas.
 - Eventos e snapshots retornados são imutáveis para os consumidores.
+- Relatórios exigem a mesma instância de catálogo usada pelo estoque. Resumo,
+  posições, reposição e Markdown combinam dados sob os monitores de estoque
+  e catálogo, nessa ordem; o Markdown não combina indicadores e sugestões de
+  instantes diferentes. A serialização do CSV de posições e do Markdown ocorre
+  fora desses monitores, com valores já capturados. Não há transação com o
+  módulo de lotes nem com o Oracle; duas chamadas separadas podem observar
+  estados diferentes.
 - Custos são decimais (`BigDecimal`), evitando arredondamento binário.
 
 ## Limitações importantes

@@ -23,6 +23,14 @@ Movimentos, reservas e estoque por localização. EstoqueService mantém os movi
 Cada alteração no catálogo prepara a auditoria antes da mutação, evitando
 que uma falha de relógio deixe o estado alterado sem o evento correspondente.
 
+O relatório usa o catálogo associado ao estoque, não um cadastro paralelo
+com os mesmos SKUs. As consultas que cruzam essas estruturas mantêm a ordem
+de aquisição dos monitores (estoque e, após, catálogo) já usada no domínio.
+As posições e seus metadados são copiados para a exportação, e resumo e
+reposição são calculados juntos para o Markdown. Isso evita divergências
+durante alterações concorrentes, mas não fornece transações distribuídas
+ou persistência. Não adquira manualmente esses monitores em ordem inversa.
+
 ## Configuração e referências
 
 Ambiente e dependências: [pom.xml](../pom.xml).
