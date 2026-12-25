@@ -41,6 +41,8 @@ class CandidateTest(unittest.TestCase):
             probe = root / "TrilhaReserva.java"
             probe.write_text("""import br.junior.estoque.*;
 import java.math.BigDecimal;
+import java.time.*;
+import java.util.concurrent.atomic.AtomicReference;
 public class TrilhaReserva {
     public static void main(String[] args) {
         var catalogo = new CatalogoProdutos();
@@ -70,6 +72,20 @@ public class TrilhaReserva {
             || estoque.historicoReserva(a.id()).size() != 2
             || estoque.historicoReserva(b.id()).size() != 2)
             throw new AssertionError("Trilha de reserva incorreta");
+        var instante = new AtomicReference<>(Instant.parse("2026-12-25T12:00:00Z"));
+        var relogio = new Clock() {
+            public ZoneId getZone() { return ZoneOffset.UTC; }
+            public Clock withZone(ZoneId zona) { return Clock.fixed(instante.get(), zona); }
+            public Instant instant() { return instante.get(); }
+        };
+        var lotes = new LotesValidade(catalogo, relogio);
+        var lote = lotes.receber("A", "LOTE", LocalDate.of(2026, 12, 25), 2);
+        instante.set(lote.recebidoEm().minusNanos(1));
+        if (!lotes.vencendoEm(0).isEmpty() || lotes.saldoTotal("A") != 2)
+            throw new AssertionError("Alerta antes do recebimento");
+        instante.set(lote.recebidoEm());
+        if (!lotes.vencendoEm(0).equals(java.util.List.of(lote)))
+            throw new AssertionError("Alerta ausente apos o recebimento");
     }
 }
 """, encoding="utf-8")

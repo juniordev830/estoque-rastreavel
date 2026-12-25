@@ -36,7 +36,11 @@ uma leitura do relógio. Para rastrear reservas, crie duas com mesma
 quantidade, referência e instante: cancelar IDs diferentes deve produzir
 históricos diferentes. Confira a criação e o encerramento por ID, sem
 alteração da ordem, da posição ou do cabeçalho do CSV legado. O CSV
-rastreável é apenas exportação, não restauração automática.
+rastreável é apenas exportação, não restauração automática. Em
+`LotesValidadeTest`, receba um lote, recue o relógio UTC por um nanossegundo
+antes do recebimento e confira que os alertas não o incluem. Na retomada
+do instante de recebimento, ele aparece no alerta; após a virada do dia
+aparece na lista de vencidos. Saldo e histórico não devem ser alterados.
 
 ## Próxima melhoria útil
 

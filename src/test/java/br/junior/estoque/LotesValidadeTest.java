@@ -361,6 +361,33 @@ class LotesValidadeTest {
         assertEquals(2, lotes.vencendoEm(20).size());
     }
 
+    @Test void alertasNaoIncluemLotesQueAindaNaoForamRecebidosNoInstanteUtc() {
+        var instante = new AtomicReference<>(CLOCK.instant());
+        var relogio = new Clock() {
+            @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(ZoneId zona) { return Clock.fixed(instante.get(), zona); }
+            @Override public Instant instant() { return instante.get(); }
+        };
+        var estoque = new LotesValidade(catalogo, relogio);
+        var anterior = estoque.receber("A", "ANTERIOR", HOJE.plusDays(1), 2);
+        var recebidoEm = CLOCK.instant().plusSeconds(2);
+        instante.set(recebidoEm);
+        var novo = estoque.receber("A", "NOVO", HOJE, 3);
+        instante.set(recebidoEm.minusNanos(1));
+
+        assertEquals(List.of(anterior), estoque.vencendoEm(1));
+        assertTrue(estoque.vencendoEm(0).isEmpty());
+        assertTrue(estoque.vencidos().isEmpty());
+        assertEquals(List.of(novo, anterior), estoque.listar("A", true));
+        assertEquals(5, estoque.saldoTotal("A"));
+
+        instante.set(recebidoEm);
+        assertEquals(List.of(novo, anterior), estoque.vencendoEm(1));
+        instante.set(CLOCK.instant().plusSeconds(86400));
+        assertEquals(List.of(novo), estoque.vencidos());
+        assertEquals(List.of(anterior), estoque.vencendoEm(0));
+    }
+
     @Test void intervaloNegativoFalha() {
         assertThrows(IllegalArgumentException.class, () -> lotes.vencendoEm(-1));
         assertThrows(IllegalArgumentException.class, () -> lotes.vencendoEm(4000));
