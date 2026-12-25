@@ -50,7 +50,7 @@ flowchart TD
         estoque -->|"consulta SKUs"| catalogo
         lotes -->|"consulta SKUs"| catalogo
         rel -->|"lê produtos"| catalogo
-        rel -->|"lê posições e eventos"| estoque
+        rel -->|"lê posições e eventos com ID de reserva"| estoque
         app -.->|"envia captura explícita"| snapshot
         snapshot -->|"grava via JDBC"| banco
     end
@@ -127,6 +127,16 @@ A exportação não altera o estoque e retorna só o cabeçalho quando não há 
   Se o relógio falhar, a operação não altera saldos, reservas nem o histórico.
   Atendimento e cancelamento também são recusados se o relógio indicar um
   instante anterior à criação da reserva; a reserva permanece ativa.
+  Cada evento de criação, atendimento ou cancelamento identifica a reserva
+  pelo ID interno, mesmo quando referência, instante e quantidade coincidem.
+  Use `estoque.historicoReserva(id)` para consultar a trilha dessa reserva,
+  em ordem de registro. `evento.reservaId()` é nulo para movimentos sem
+  reserva; o construtor anterior de `Evento` continua disponível para
+  consumidores que representem registros legados sem esse ID.
+  `relatorios.exportarEventosRastreaveisCsv()` acrescenta a coluna
+  `reserva_id` ao CSV completo; os métodos anteriores preservam o cabeçalho.
+  A identificação é local à instância e facilita reconciliação, não
+  constitui backup durável. CSV legado não permite inferir IDs ausentes.
 - Ajustes de inventário não podem reduzir o saldo abaixo das reservas ativas.
 - Entradas em produtos e depósitos inativos são bloqueadas.
 - O consumo de lotes usa validade crescente e rejeita retirada acima do saldo válido.
@@ -154,7 +164,7 @@ A exportação não altera o estoque e retorna só o cabeçalho quando não há 
 
 **Os módulos `EstoqueLocalizado` e `LotesValidade` são independentes.** Para uma aplicação que use ambos, a sincronização transacional entre movimentos físicos e lotes deverá ser implementada em uma camada de aplicação; não presuma que o saldo de lotes se atualiza automaticamente quando um depósito recebe ou transfere itens.
 
-O catálogo, os movimentos, as reservas e os lotes permanecem **em memória** e desaparecem ao encerrar o processo. Não há API HTTP, autenticação, interface, multiempresa nem persistência transacional do estoque; somente a captura explícita de uma posição pode ser persistida pelo adaptador Oracle opcional. Os serviços sincronizam operações dentro de cada instância, mas não oferecem transações distribuídas entre módulos. O valor de estoque é uma estimativa baseada no custo cadastrado, não uma avaliação contábil completa.
+O catálogo, os movimentos, as reservas e os lotes permanecem **em memória** e desaparecem ao encerrar o processo. Não há API HTTP, autenticação, interface, multiempresa nem persistência transacional do estoque; somente a captura explícita de uma posição (sem histórico nem IDs de reservas) pode ser persistida pelo adaptador Oracle opcional. Os serviços sincronizam operações dentro de cada instância, mas não oferecem transações distribuídas entre módulos. O valor de estoque é uma estimativa baseada no custo cadastrado, não uma avaliação contábil completa.
 
 ## Snapshot opcional em Oracle
 

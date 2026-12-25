@@ -96,6 +96,46 @@ class EstoqueLocalizadoTest {
         assertEquals(atendida.finalizadaEm(), eventos.get(4).quando());
     }
 
+    @Test void historicoDistingueCancelamentosDeReservasIdenticas() {
+        estoque.receber("A", "L1", 10, "NF");
+        var primeira = estoque.reservar("A", "L1", 2, "PED");
+        estoque.reservar("A", "L1", 2, "PED");
+        estoque.cancelarReserva(primeira.id());
+        var history1 = estoque.historico("A", "L1");
+
+        usarRelogio(CLOCK);
+        estoque.receber("A", "L1", 10, "NF");
+        estoque.reservar("A", "L1", 2, "PED");
+        var segunda = estoque.reservar("A", "L1", 2, "PED");
+        estoque.cancelarReserva(segunda.id());
+        var history2 = estoque.historico("A", "L1");
+
+        assertNotEquals(history1, history2,
+                "Histórico deve identificar qual reserva foi cancelada");
+    }
+
+    @Test void correlacionaCriacaoCancelamentoEAtendimentoPeloId() {
+        estoque.receber("A", "L1", 10, "NF");
+        var primeira = estoque.reservar("A", "L1", 2, "PED");
+        var segunda = estoque.reservar("A", "L1", 2, "PED");
+        estoque.atenderReserva(segunda.id());
+        estoque.cancelarReserva(primeira.id());
+
+        var eventos = estoque.historico("A", "L1");
+        assertNull(eventos.get(0).reservaId());
+        var a = estoque.historicoReserva(primeira.id());
+        var b = estoque.historicoReserva(segunda.id());
+        assertEquals(java.util.List.of(EstoqueLocalizado.TipoEvento.RESERVA,
+                EstoqueLocalizado.TipoEvento.CANCELAMENTO), a.stream().map(EstoqueLocalizado.Evento::tipo).toList());
+        assertEquals(java.util.List.of(EstoqueLocalizado.TipoEvento.RESERVA,
+                EstoqueLocalizado.TipoEvento.ATENDIMENTO), b.stream().map(EstoqueLocalizado.Evento::tipo).toList());
+        assertTrue(a.stream().allMatch(e -> e.reservaId().equals(primeira.id())));
+        assertTrue(b.stream().allMatch(e -> e.reservaId().equals(segunda.id())));
+        assertThrows(UnsupportedOperationException.class, () -> a.clear());
+        assertThrows(java.util.NoSuchElementException.class, () -> estoque.historicoReserva(999));
+        assertEquals(new EstoqueLocalizado.Posicao("A", "L1", 8, 0), estoque.consultar("A", "L1"));
+    }
+
     @Test void falhaDoRelogioNaoAlteraSaldoReservaNemSequencia() {
         var clock = new RelogioDeTeste();
         usarRelogio(clock);

@@ -50,12 +50,21 @@ public final class EstoqueLocalizado {
 
     public record Evento(long sequencia, Instant quando, TipoEvento tipo,
             String sku, String local, int quantidade, String referencia,
-            int saldoApos) {
+            int saldoApos, Long reservaId) {
+        /** Construtor legado: eventos antigos podem não ter ID da reserva. */
+        public Evento(long sequencia, Instant quando, TipoEvento tipo, String sku, String local,
+                int quantidade, String referencia, int saldoApos) {
+            this(sequencia, quando, tipo, sku, local, quantidade, referencia, saldoApos, null);
+        }
+
         public Evento {
             if (sequencia <= 0 || quantidade < 0)
                 throw new IllegalArgumentException("Evento inválido");
             Objects.requireNonNull(quando);
             Objects.requireNonNull(tipo);
+            if (reservaId != null && (reservaId <= 0 || (tipo != TipoEvento.RESERVA
+                    && tipo != TipoEvento.ATENDIMENTO && tipo != TipoEvento.CANCELAMENTO)))
+                throw new IllegalArgumentException("ID de reserva incompatível com o evento");
         }
     }
 
@@ -148,8 +157,13 @@ public final class EstoqueLocalizado {
     }
 
     private void registrar(Instant quando, TipoEvento tipo, Chave chave, int quantidade, String referencia) {
+        registrar(quando, tipo, chave, quantidade, referencia, null);
+    }
+
+    private void registrar(Instant quando, TipoEvento tipo, Chave chave, int quantidade,
+            String referencia, Long reservaId) {
         eventos.add(new Evento(proximoEvento++, quando, tipo,
-                chave.sku(), chave.local(), quantidade, referencia, fisico(chave)));
+                chave.sku(), chave.local(), quantidade, referencia, fisico(chave), reservaId));
     }
 
     public synchronized Posicao consultar(String sku, String local) {
@@ -210,7 +224,7 @@ public final class EstoqueLocalizado {
         var reserva = new Reserva(proximaReserva++, chave.sku(), chave.local(),
                 quantidade, descricao, EstadoReserva.ATIVA, quando, null);
         reservas.put(reserva.id(), reserva);
-        registrar(quando, TipoEvento.RESERVA, chave, quantidade, descricao);
+        registrar(quando, TipoEvento.RESERVA, chave, quantidade, descricao, reserva.id());
         return reserva;
     }
 
@@ -230,7 +244,7 @@ public final class EstoqueLocalizado {
                 reserva.criadaEm(), quando);
         reservas.put(id, nova);
         registrar(quando, TipoEvento.CANCELAMENTO,
-                new Chave(nova.sku(), nova.local()), nova.quantidade(), nova.referencia());
+                new Chave(nova.sku(), nova.local()), nova.quantidade(), nova.referencia(), nova.id());
         return nova;
     }
 
@@ -248,7 +262,7 @@ public final class EstoqueLocalizado {
                 reserva.criadaEm(), quando);
         saldos.put(chave, fisicoAtual - reserva.quantidade());
         reservas.put(id, nova);
-        registrar(quando, TipoEvento.ATENDIMENTO, chave, reserva.quantidade(), reserva.referencia());
+        registrar(quando, TipoEvento.ATENDIMENTO, chave, reserva.quantidade(), reserva.referencia(), reserva.id());
         return nova;
     }
 
@@ -303,6 +317,12 @@ public final class EstoqueLocalizado {
 
     public synchronized List<Evento> historico(String sku, String local) {
         return filtrarHistorico(sku, local, null, null);
+    }
+
+    /** Histórico da reserva exata, mesmo quando referências e quantidades são iguais. */
+    public synchronized List<Evento> historicoReserva(long id) {
+        obterReserva(id);
+        return eventos.stream().filter(e -> Objects.equals(e.reservaId(), id)).toList();
     }
 
     /** Consulta os registros com instante no intervalo inclusivo, por ordem de registro. */

@@ -32,7 +32,11 @@ Testar saída acima do saldo, entrada com overflow, nome de produto em branco, s
 Em `CatalogoProdutosTest`, um relógio que falha de forma determinística
 deve preservar produtos, fornecedores, vínculos e auditoria. O evento de
 criação do produto deve usar exatamente o instante de criação e apenas
-uma leitura do relógio.
+uma leitura do relógio. Para rastrear reservas, crie duas com mesma
+quantidade, referência e instante: cancelar IDs diferentes deve produzir
+históricos diferentes. Confira a criação e o encerramento por ID, sem
+alteração da ordem, da posição ou do cabeçalho do CSV legado. O CSV
+rastreável é apenas exportação, não restauração automática.
 
 ## Próxima melhoria útil
 
