@@ -89,6 +89,10 @@ public final class CatalogoProdutos {
 
     static String validarCodigo(String valor, String campo) {
         var texto = validarTexto(valor, campo, 50).toUpperCase(java.util.Locale.ROOT);
+        // Uppercasing may expand a Unicode character into several ASCII letters.
+        // Validate the canonical code too, so it remains valid for later lookup.
+        if (texto.length() > 50)
+            throw new IllegalArgumentException(campo + " excede o limite");
         if (!texto.matches("[A-Z0-9][A-Z0-9._-]*"))
             throw new IllegalArgumentException(campo + " contém caracteres inválidos");
         return texto;

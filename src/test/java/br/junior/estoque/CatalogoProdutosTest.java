@@ -20,6 +20,34 @@ class CatalogoProdutosTest {
                 CatalogoProdutos.Unidade.UNIDADE, 3, 15, new BigDecimal("25.50"));
     }
 
+    @Test void codigoNormalizadoNaoPodeUltrapassarLimiteNemCriarCadastroInacessivel() {
+        var limite = "ß".repeat(25);
+        var excede = "ß".repeat(26);
+        var produto = cadastrar(limite);
+        assertEquals("SS".repeat(25), produto.sku());
+        assertEquals(produto, catalogo.obterProduto(produto.sku()));
+        var antes = catalogo.listarProdutos(null, null, null);
+        var auditoriaAntes = catalogo.auditoria();
+        assertThrows(IllegalArgumentException.class, () -> cadastrar(excede));
+        assertEquals(antes, catalogo.listarProdutos(null, null, null));
+        assertEquals(auditoriaAntes, catalogo.auditoria());
+    }
+
+    @Test void limiteDeCodigoNormalizadoValeTambemParaFornecedorLocalELote() {
+        var excede = "ß".repeat(26);
+        assertThrows(IllegalArgumentException.class,
+                () -> catalogo.cadastrarFornecedor(excede, "Fornecedor fictício", "teste@example.invalid"));
+        assertTrue(catalogo.listarFornecedores(false).isEmpty());
+        cadastrar("A");
+        var locais = new EstoqueLocalizado(catalogo, CLOCK);
+        assertThrows(IllegalArgumentException.class, () -> locais.cadastrarLocal(excede, "Depósito fictício"));
+        assertTrue(locais.listarLocais(false).isEmpty());
+        var lotes = new LotesValidade(catalogo, CLOCK);
+        assertThrows(IllegalArgumentException.class, () -> lotes.receber("A", excede,
+                java.time.LocalDate.ofInstant(CLOCK.instant(), java.time.ZoneOffset.UTC), 5));
+        assertTrue(lotes.listar("A", true).isEmpty());
+    }
+
     @Test void cadastroNormalizaSkuENome() {
         var p = catalogo.cadastrarProduto(" ab-01 ", " Mouse ", " Periféricos ",
                 CatalogoProdutos.Unidade.UNIDADE, 3, 15, new BigDecimal("25.50"));
