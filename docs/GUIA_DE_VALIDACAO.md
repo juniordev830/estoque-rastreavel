@@ -42,6 +42,11 @@ antes do recebimento e confira que os alertas não o incluem. Na retomada
 do instante de recebimento, ele aparece no alerta; após a virada do dia
 aparece na lista de vencidos. Saldo e histórico não devem ser alterados.
 
+No resumo por SKU, teste produto inativo, produto sem saldo, reservas em locais distintos,
+transferências concorrentes e soma superior a Integer.MAX_VALUE. A consulta
+não inclui nomes, custos, locais e referências, conserva a unidade de medida
+e retorna uma lista imutável.
+
 ## Próxima melhoria útil
 
 Se o escopo for ampliado, avaliar persistência transacional de catálogo, saldos, reservas e lotes. Não tratar o serviço em memória ou o snapshot opcional como estoque multiusuário persistente.

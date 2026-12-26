@@ -17,7 +17,7 @@ Movimentos, reservas e estoque por localização. EstoqueService mantém os movi
 | [src/main/java/br/junior/estoque/EstoqueService.java](../src/main/java/br/junior/estoque/EstoqueService.java) | Implementação | `EstoqueService`, `movimentar`, `registrarEntrada`, `registrarSaida`, `saldo`, `historico` |
 | [src/main/java/br/junior/estoque/LotesValidade.java](../src/main/java/br/junior/estoque/LotesValidade.java) | Implementação | `LotesValidade`, `Lote`, `ConsumoLote`, `Chave`, `vencido`, `venceAte`, `hoje`, `chave`, `receber` |
 | [src/main/java/br/junior/estoque/Movimentacao.java](../src/main/java/br/junior/estoque/Movimentacao.java) | Implementação | `Movimentacao`, `TipoMovimento` |
-| [src/main/java/br/junior/estoque/RelatoriosEstoque.java](../src/main/java/br/junior/estoque/RelatoriosEstoque.java) | Implementação | `RelatoriosEstoque`, `Reposicao`, `Resumo`, `resumo`, `sugestoesReposicao`, `posicoesCriticas`, `csv`, `exportarPosicoesCsv`, `exportarEventosCsv`, `exportarEventosRastreaveisCsv` |
+| [src/main/java/br/junior/estoque/RelatoriosEstoque.java](../src/main/java/br/junior/estoque/RelatoriosEstoque.java) | Implementação | `RelatoriosEstoque`, `Reposicao`, `Resumo`, `ResumoProduto`, `resumo`, `resumoPorProduto`, `sugestoesReposicao`, `posicoesCriticas`, `csv`, `exportarPosicoesCsv`, `exportarEventosCsv`, `exportarEventosRastreaveisCsv` |
 | [src/main/java/br/junior/estoque/SnapshotPosicaoOracle.java](../src/main/java/br/junior/estoque/SnapshotPosicaoOracle.java) | Persistência opcional | `Captura`, `registrar`, `consultar` |
 
 Cada alteração no catálogo prepara a auditoria antes da mutação, evitando
@@ -27,7 +27,7 @@ O relatório usa o catálogo associado ao estoque, não um cadastro paralelo
 com os mesmos SKUs. As consultas que cruzam essas estruturas mantêm a ordem
 de aquisição dos monitores (estoque e, após, catálogo) já usada no domínio.
 As posições e seus metadados são copiados para a exportação, e resumo e
-reposição são calculados juntos para o Markdown. Isso evita divergências
+reposição são calculados juntos para o Markdown. O resumo por SKU agrega as posições em uma passagem e inclui produtos zerados e inativos, distinguindo as unidades de medida. Isso evita divergências
 durante alterações concorrentes, mas não fornece transações distribuídas
 ou persistência. Não adquira manualmente esses monitores em ordem inversa.
 

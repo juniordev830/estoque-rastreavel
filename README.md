@@ -14,7 +14,7 @@ O serviço original `EstoqueService` e seu modelo `Movimentacao` foram preservad
 | `CatalogoProdutos` | SKU normalizado, nome, categoria, unidade, mínimo/máximo, custo, ativação, fornecedores e auditoria |
 | `EstoqueLocalizado` | Depósitos, entradas, retiradas, transferências atômicas, reservas, atendimento, cancelamento, contagem física e histórico |
 | `LotesValidade` | Recebimento de lotes, validade, consumo FEFO (primeiro a vencer, primeiro a sair), alertas e rastreabilidade |
-| `RelatoriosEstoque` | Valor estimado, estoque disponível, posições críticas, sugestões de reposição, CSV seguro e Markdown |
+| `RelatoriosEstoque` | Valor estimado, estoque disponível, resumo por SKU, posições críticas, sugestões de reposição, CSV seguro e Markdown |
 
 Para auditar um período sem percorrer todo o relatório no cliente, use
 `estoque.historicoNoPeriodo(sku, local, inicio, fim)`. Os limites são
@@ -38,7 +38,7 @@ flowchart TD
             catalogo("Cadastro, texto validado e auditoria<br/>CatalogoProdutos.java")
         end
         subgraph output["RELATÓRIOS"]
-            rel("Visão consistente, CSV e Markdown<br/>RelatoriosEstoque.java")
+            rel("Visão consistente, totais por SKU, CSV e Markdown<br/>RelatoriosEstoque.java")
         end
         subgraph storage["PERSISTÊNCIA OPCIONAL"]
             snapshot("Captura de posições<br/>SnapshotPosicaoOracle.java")
@@ -113,6 +113,23 @@ Para preparar a lista de compras em uma planilha, use
 de reposição dos produtos ativos: o disponível desconta reservas, e o
 custo estimado multiplica a quantidade sugerida pelo custo cadastrado.
 A exportação não altera o estoque e retorna só o cabeçalho quando não há sugestões.
+
+### Resumo de quantidades por produto
+
+`relatorios.resumoPorProduto()` devolve uma lista imutável em ordem de SKU, com
+unidade de medida, situação ativa/inativa, quantidades físicas, reservadas e
+disponíveis (em `long`). Agrega todos os locais, incluindo produtos sem saldo
+com quantidades zero. Ao contrário de um total geral, mantém unidades de
+medida separadas por produto; não soma litros, caixas e peças como se fossem
+equivalentes. Usa uma única leitura consistente do estoque e do catálogo,
+não altera os dados e não inclui nomes, custos, locais ou referências.
+O SKU ainda pode ser sensível; a saída não é anonimizada.
+
+```java
+for (var item : relatorios.resumoPorProduto()) {
+    System.out.println(item.sku() + ": " + item.disponivel() + " " + item.unidade());
+}
+```
 
 ## Regras e segurança
 
