@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.stream.Collectors;
 import java.util.function.Supplier;
 import java.util.List;
@@ -16,6 +17,10 @@ public final class RelatoriosEstoque {
     public record Resumo(long produtosAtivos, long locaisAtivos,
             long unidadesFisicas, long unidadesReservadas, long unidadesDisponiveis,
             long reservasAtivas, BigDecimal valorEstoque, Instant geradoEm) { }
+
+    /** Quantidades por SKU, sem misturar unidades nem expor nomes, locais ou valores. */
+    public record ResumoProduto(String sku, CatalogoProdutos.Unidade unidade, boolean ativo,
+            long fisico, long reservado, long disponivel) { }
 
     private final CatalogoProdutos catalogo;
     private final EstoqueLocalizado estoque;
@@ -63,6 +68,26 @@ public final class RelatoriosEstoque {
                 fisico, reservado, fisico - reservado,
                 estoque.listarReservas(EstoqueLocalizado.EstadoReserva.ATIVA).size(),
                 valor, clock.instant());
+    }
+
+    /** Visão consistente de todos os produtos, inclusive inativos e sem posições. */
+    public List<ResumoProduto> resumoPorProduto() {
+        return lerConsistente(() -> {
+            // Aggregate once across locations; avoid scanning stock for each SKU.
+            var totais = new HashMap<String, long[]>();
+            for (var posicao : estoque.listarPosicoes(null)) {
+                var total = totais.computeIfAbsent(posicao.sku(), sku -> new long[2]);
+                total[0] = Math.addExact(total[0], posicao.quantidadeFisica());
+                total[1] = Math.addExact(total[1], posicao.quantidadeReservada());
+            }
+            return catalogo.listarProdutos(null, null, null).stream().map(produto -> {
+                var total = totais.get(produto.sku());
+                long fisico = total == null ? 0 : total[0];
+                long reservado = total == null ? 0 : total[1];
+                return new ResumoProduto(produto.sku(), produto.unidade(), produto.ativo(),
+                        fisico, reservado, fisico - reservado);
+            }).toList();
+        });
     }
 
     public List<Reposicao> sugestoesReposicao() {

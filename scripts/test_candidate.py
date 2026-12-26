@@ -67,6 +67,10 @@ public class TrilhaReserva {
             new RelatoriosEstoque(new CatalogoProdutos(), estoque);
             throw new AssertionError("Catalogo diferente foi aceito");
         } catch (IllegalArgumentException esperado) { }
+        var porProduto = report.resumoPorProduto();
+        if (!porProduto.equals(java.util.List.of(new RelatoriosEstoque.ResumoProduto(
+                "A", CatalogoProdutos.Unidade.UNIDADE, true, 4, 0, 4))))
+            throw new AssertionError("Quantidades agregadas por SKU incorretas");
         var resumo = report.resumo();
         if (resumo.unidadesFisicas() != 4 || resumo.reservasAtivas() != 0
             || resumo.unidadesReservadas() != 0)

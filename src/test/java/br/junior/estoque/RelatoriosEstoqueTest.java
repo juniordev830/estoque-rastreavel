@@ -352,4 +352,68 @@ class RelatoriosEstoqueTest {
         estoque.receber("B", "L1", 2, "NF");
         assertTrue(relatorios.sugestoesReposicao().isEmpty());
     }
+    @Test void resumoPorProdutoPreservaUnidadeEConsolidaLocaisSemMisturarSkus() {
+        catalogo.cadastrarProduto("C", "Item fictício", "Teste",
+                CatalogoProdutos.Unidade.LITRO, 1, 10, BigDecimal.ONE);
+        estoque.receber("A", "L1", Integer.MAX_VALUE, "NF");
+        estoque.receber("A", "L2", Integer.MAX_VALUE, "NF");
+        estoque.reservar("A", "L2", 3, "PED");
+        estoque.receber("B", "L1", 2, "NF");
+        catalogo.alterarAtivo("B", false);
+        var antes = estoque.historico(null, null);
+        var lista = relatorios.resumoPorProduto();
+        assertEquals(java.util.List.of("A", "B", "C"),
+                lista.stream().map(RelatoriosEstoque.ResumoProduto::sku).toList());
+        assertEquals(new RelatoriosEstoque.ResumoProduto("A", CatalogoProdutos.Unidade.UNIDADE,
+                true, 4294967294L, 3, 4294967291L), lista.get(0));
+        assertEquals(new RelatoriosEstoque.ResumoProduto("B", CatalogoProdutos.Unidade.UNIDADE,
+                false, 2, 0, 2), lista.get(1));
+        assertEquals(new RelatoriosEstoque.ResumoProduto("C", CatalogoProdutos.Unidade.LITRO,
+                true, 0, 0, 0), lista.get(2));
+        assertThrows(UnsupportedOperationException.class, () -> lista.clear());
+        assertEquals(antes, estoque.historico(null, null));
+        assertEquals(3, estoque.consultar("A", "L2").quantidadeReservada());
+    }
+
+    @Test void resumoPorProdutoEhVazioSemCatalogoEPermaneceEstavelAposMovimento() {
+        var vazio = new CatalogoProdutos(CLOCK);
+        assertTrue(new RelatoriosEstoque(vazio, new EstoqueLocalizado(vazio, CLOCK), CLOCK)
+                .resumoPorProduto().isEmpty());
+        estoque.receber("A", "L1", 4, "NF");
+        var anterior = relatorios.resumoPorProduto();
+        estoque.retirar("A", "L1", 2, "SAIDA");
+        assertEquals(4, anterior.get(0).fisico());
+        assertEquals(2, relatorios.resumoPorProduto().get(0).fisico());
+    }
+
+    @Test void resumoPorProdutoMantemTotalDuranteTransferenciasConcorrentes() throws Exception {
+        estoque.receber("A", "L1", 100, "NF");
+        var inicio = new java.util.concurrent.CountDownLatch(1);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var escritor = pool.submit(() -> {
+                inicio.await();
+                for (int i = 0; i < 1000; i++) {
+                    estoque.transferir("A", "L1", "L2", 1, "T");
+                    estoque.transferir("A", "L2", "L1", 1, "T");
+                }
+                return null;
+            });
+            var leitor = pool.submit(() -> {
+                inicio.await();
+                for (int i = 0; i < 1000; i++) {
+                    var linha = relatorios.resumoPorProduto().get(0);
+                    assertEquals(100, linha.fisico());
+                    assertEquals(0, linha.reservado());
+                    assertEquals(100, linha.disponivel());
+                }
+                return null;
+            });
+            inicio.countDown();
+            escritor.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            leitor.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
 }

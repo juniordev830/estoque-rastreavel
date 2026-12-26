@@ -21,15 +21,17 @@ public class MedirRelatorios {
             for (int trial = -1; trial < times.length; trial++) {
                 long start = System.nanoTime();
                 var resumo = rel.resumo();
+                var produtos = rel.resumoPorProduto();
                 var csv = rel.exportarPosicoesCsv();
                 var reposicao = rel.sugestoesReposicao();
                 if (resumo.unidadesFisicas() != 4L * count ||
-                        csv.lines().count() != count + 1L || reposicao.size() != count)
+                        csv.lines().count() != count + 1L || reposicao.size() != count
+                        || produtos.size() != count || produtos.stream().anyMatch(p -> p.disponivel() != 4))
                     throw new AssertionError("Relatório incompleto");
                 if (trial >= 0) times[trial] = (System.nanoTime() - start) / 1e6;
             }
             Arrays.sort(times);
-            System.out.printf(Locale.ROOT, "%d SKUs: mediana %.2f ms (resumo, CSV, reposição)%n", count, times[2]);
+            System.out.printf(Locale.ROOT, "%d SKUs: mediana %.2f ms (resumo, por SKU, CSV, reposição)%n", count, times[2]);
         }
     }
 }
