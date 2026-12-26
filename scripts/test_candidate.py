@@ -48,6 +48,14 @@ public class TrilhaReserva {
         var catalogo = new CatalogoProdutos();
         catalogo.cadastrarProduto("A", "Item ficticio", "Teste",
             CatalogoProdutos.Unidade.UNIDADE, 1, 10, BigDecimal.ONE);
+        try {
+            catalogo.cadastrarProduto("ß".repeat(26), "Item ficticio", "Teste",
+                CatalogoProdutos.Unidade.UNIDADE, 1, 10, BigDecimal.ONE);
+            throw new AssertionError("Codigo normalizado acima do limite foi aceito");
+        } catch (IllegalArgumentException esperado) { }
+        if (catalogo.listarProdutos(null, null, null).size() != 1
+            || catalogo.auditoria().size() != 1)
+            throw new AssertionError("Codigo invalido alterou catalogo");
         var estoque = new EstoqueLocalizado(catalogo);
         estoque.cadastrarLocal("DEP", "Deposito");
         estoque.receber("A", "DEP", 6, "NF");

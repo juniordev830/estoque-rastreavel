@@ -138,6 +138,10 @@ for (var item : relatorios.resumoPorProduto()) {
   rejeitam controles C0/C1 (incluindo DEL), separadores Unicode de linha/parágrafo
   e pares UTF-16 incompletos antes de remover espaços das bordas. Acentos e
   emojis válidos são preservados; a recusa não grava saldo, histórico ou auditoria.
+- Os códigos de SKU, fornecedor, local e lote têm no máximo 50 unidades UTF-16,
+  inclusive após a normalização em maiúsculas. Expansões Unicode que excedem
+  esse limite são recusadas antes do cadastro, evitando códigos inacessíveis
+  pela própria consulta; códigos válidos existentes mantêm a normalização.
 - O catálogo prepara o evento de auditoria antes de modificar produtos,
   fornecedores ou vínculos. Se o relógio falhar, a alteração não é aplicada
   nem registrada; o cadastro do produto usa o mesmo instante de criação e de auditoria.
