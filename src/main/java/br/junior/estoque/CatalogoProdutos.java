@@ -97,6 +97,12 @@ public final class CatalogoProdutos {
     static String validarTexto(String valor, String campo, int limite) {
         if (valor == null || valor.isBlank())
             throw new IllegalArgumentException(campo + " obrigatório");
+        // Validate raw input before trim can hide controls at field boundaries.
+        // codePoints preserves valid supplementary pairs and exposes isolated surrogates.
+        if (valor.codePoints().anyMatch(c -> Character.isISOControl(c)
+                || (c >= Character.MIN_SURROGATE && c <= Character.MAX_SURROGATE)
+                || c == 0x2028 || c == 0x2029))
+            throw new IllegalArgumentException(campo + " contém caracteres inválidos");
         var texto = valor.trim();
         if (texto.length() > limite)
             throw new IllegalArgumentException(campo + " excede o limite");

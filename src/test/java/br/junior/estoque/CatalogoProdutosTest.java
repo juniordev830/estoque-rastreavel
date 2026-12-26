@@ -30,6 +30,34 @@ class CatalogoProdutosTest {
         assertTrue(p.ativo());
     }
 
+    @Test void textoInvalidoNaoRegistraCadastroOuMovimentos() {
+        var produto = cadastrar("A");
+        var estoque = new EstoqueLocalizado(catalogo, CLOCK);
+        estoque.cadastrarLocal("DEP", "Depósito");
+        estoque.receber("A", "DEP", 5, "NF fictícia");
+        var lotes = new LotesValidade(catalogo, CLOCK);
+        lotes.receber("A", "LOTE", java.time.LocalDate.of(2026, 11, 9), 5);
+        var auditoria = catalogo.auditoria();
+        var eventos = estoque.historico(null, null);
+        var invalido = List.of("\tItem", "Item\n", "Item\u007f", "Item\u0085",
+                "Item\uD800", "Item\uDC00", "Item\u2028", "Item\u2029");
+        for (String valor : invalido) {
+            assertThrows(IllegalArgumentException.class, () ->
+                    catalogo.atualizarProduto("A", valor, "TI", CatalogoProdutos.Unidade.UNIDADE, 3, 15, BigDecimal.ONE));
+            assertThrows(IllegalArgumentException.class, () -> estoque.receber("A", "DEP", 1, valor));
+            assertThrows(IllegalArgumentException.class, () -> lotes.consumir("A", 1, valor));
+            assertEquals(produto, catalogo.obterProduto("A"));
+            assertEquals(auditoria, catalogo.auditoria());
+            assertEquals(eventos, estoque.historico(null, null));
+            assertEquals(5, estoque.consultar("A", "DEP").quantidadeFisica());
+            assertEquals(5, lotes.saldoTotal("A"));
+            assertTrue(lotes.historico("A").isEmpty());
+        }
+        var valido = catalogo.atualizarProduto("A", "  Peça ☀️ 🚲  ", "TI",
+                CatalogoProdutos.Unidade.UNIDADE, 3, 15, BigDecimal.ONE);
+        assertEquals("Peça ☀️ 🚲", valido.nome());
+    }
+
     @Test void rejeitaSkuInvalido() {
         assertThrows(IllegalArgumentException.class, () -> cadastrar(""));
         assertThrows(IllegalArgumentException.class, () -> cadastrar("a b"));

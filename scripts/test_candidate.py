@@ -51,6 +51,13 @@ public class TrilhaReserva {
         var estoque = new EstoqueLocalizado(catalogo);
         estoque.cadastrarLocal("DEP", "Deposito");
         estoque.receber("A", "DEP", 6, "NF");
+        try {
+            estoque.receber("A", "DEP", 1, "NF" + (char) 0x0085);
+            throw new AssertionError("Controle aceito");
+        } catch (IllegalArgumentException esperado) { }
+        if (estoque.consultar("A", "DEP").quantidadeFisica() != 6
+            || estoque.historico(null, null).size() != 1)
+            throw new AssertionError("Texto invalido alterou estoque");
         var a = estoque.reservar("A", "DEP", 2, "PED");
         var b = estoque.reservar("A", "DEP", 2, "PED");
         estoque.cancelarReserva(b.id());

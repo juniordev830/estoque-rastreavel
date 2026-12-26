@@ -52,3 +52,5 @@ Se o escopo for ampliado, avaliar persistência transacional de catálogo, saldo
 - [ ] README atualizado se o comando ou escopo mudou.
 - [ ] Dados privados e segredos fora do controle de versão.
 - [ ] Revisão em branch, sem merge automático.
+
+Valide nomes e referências fictícias contendo controles C0/C1, DEL, separadores Unicode e substitutos UTF-16 isolados: devem falhar antes de qualquer alteração no catálogo, no saldo ou na trilha. Acentos, emojis válidos e espaços comuns nas bordas preservam o comportamento documentado.
