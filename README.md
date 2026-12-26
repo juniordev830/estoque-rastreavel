@@ -35,7 +35,7 @@ flowchart TD
             legado("Histórico independente<br/>EstoqueService.java")
             estoque("Posições e reservas<br/>EstoqueLocalizado.java")
             lotes("Consumo por validade e alertas UTC<br/>LotesValidade.java")
-            catalogo("Cadastro de SKUs e auditoria<br/>CatalogoProdutos.java")
+            catalogo("Cadastro, texto validado e auditoria<br/>CatalogoProdutos.java")
         end
         subgraph output["RELATÓRIOS"]
             rel("Visão consistente, CSV e Markdown<br/>RelatoriosEstoque.java")
@@ -117,6 +117,10 @@ A exportação não altera o estoque e retorna só o cabeçalho quando não há 
 ## Regras e segurança
 
 - Quantidades devem ser positivas; saldos não podem ficar negativos.
+- Campos textuais do catálogo, locais e referências de operações são de uma linha:
+  rejeitam controles C0/C1 (incluindo DEL), separadores Unicode de linha/parágrafo
+  e pares UTF-16 incompletos antes de remover espaços das bordas. Acentos e
+  emojis válidos são preservados; a recusa não grava saldo, histórico ou auditoria.
 - O catálogo prepara o evento de auditoria antes de modificar produtos,
   fornecedores ou vínculos. Se o relógio falhar, a alteração não é aplicada
   nem registrada; o cadastro do produto usa o mesmo instante de criação e de auditoria.
