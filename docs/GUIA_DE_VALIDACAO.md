@@ -47,6 +47,12 @@ transferências concorrentes e soma superior a Integer.MAX_VALUE. A consulta
 não inclui nomes, custos, locais e referências, conserva a unidade de medida
 e retorna uma lista imutável.
 
+No CSV de contagem de eventos, confira os oito tipos em ordem fixa, inclusive
+os tipos sem registros. Uma transferência gera duas linhas de eventos no
+histórico detalhado e duas contagens de tipos distintos. O CSV agregado não
+revela SKUs, locais, referências, IDs, instantes ou quantidades; um intervalo
+invertido ou um limite ausente deve ser recusado sem alterar o estoque.
+
 ## Próxima melhoria útil
 
 Se o escopo for ampliado, avaliar persistência transacional de catálogo, saldos, reservas e lotes. Não tratar o serviço em memória ou o snapshot opcional como estoque multiusuário persistente.

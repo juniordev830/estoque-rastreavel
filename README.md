@@ -14,7 +14,7 @@ O serviço original `EstoqueService` e seu modelo `Movimentacao` foram preservad
 | `CatalogoProdutos` | SKU normalizado, nome, categoria, unidade, mínimo/máximo, custo, ativação, fornecedores e auditoria |
 | `EstoqueLocalizado` | Depósitos, entradas, retiradas, transferências atômicas, reservas, atendimento, cancelamento, contagem física e histórico |
 | `LotesValidade` | Recebimento de lotes, validade, consumo FEFO (primeiro a vencer, primeiro a sair), alertas e rastreabilidade |
-| `RelatoriosEstoque` | Valor estimado, estoque disponível, resumo por SKU, posições críticas, sugestões de reposição, CSV seguro e Markdown |
+| `RelatoriosEstoque` | Valor estimado, estoque disponível, resumo por SKU, contagem de eventos, posições críticas, sugestões de reposição, CSV seguro e Markdown |
 
 Para auditar um período sem percorrer todo o relatório no cliente, use
 `estoque.historicoNoPeriodo(sku, local, inicio, fim)`. Os limites são
@@ -23,6 +23,14 @@ Os eventos são retornados em ordem de registro, sem alterar o estoque.
 Use `relatorios.exportarEventosCsv(sku, local, inicio, fim)` para exportar
 o mesmo recorte, com o mesmo cabeçalho do CSV completo. Se não houver eventos
 no período, a saída contém somente o cabeçalho.
+
+Para compartilhar apenas a atividade do período, use
+`relatorios.exportarContagemEventosCsv(inicio, fim)`. O CSV possui somente
+`tipo;eventos`, uma linha para cada tipo (inclusive zero) e limites de tempo
+inclusivos. Não contém SKUs, locais, referências, IDs, datas, saldos ou custos;
+conta registros, não unidades movimentadas. Uma transferência completa gera
+um registro de origem e outro de destino. A contagem é uma leitura pontual
+sem alteração do estoque; não substitui a trilha detalhada de auditoria.
 
 ## Arquitetura e fluxo de dados
 
@@ -38,7 +46,7 @@ flowchart TD
             catalogo("Cadastro, texto validado e auditoria<br/>CatalogoProdutos.java")
         end
         subgraph output["RELATÓRIOS"]
-            rel("Visão consistente, totais por SKU, CSV e Markdown<br/>RelatoriosEstoque.java")
+            rel("Visão consistente, totais por SKU, contagem e CSV/Markdown<br/>RelatoriosEstoque.java")
         end
         subgraph storage["PERSISTÊNCIA OPCIONAL"]
             snapshot("Captura de posições<br/>SnapshotPosicaoOracle.java")
