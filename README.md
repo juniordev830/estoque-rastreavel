@@ -52,6 +52,11 @@ flowchart TD
             snapshot("Captura de posições<br/>SnapshotPosicaoOracle.java")
             banco[("Oracle")]
         end
+        subgraph distribuicao["DISTRIBUIÇÃO INTERNA"]
+            fontes("Fontes e exemplos permitidos")
+            pacote("ZIP reproduzível e leitura verificada<br/>scripts/package_candidate.py")
+            fontes -->|"valida e coleta"| pacote
+        end
         app -->|"registra movimentos"| legado
         app -->|"opera por local"| estoque
         app -->|"controla lotes"| lotes
@@ -68,6 +73,7 @@ flowchart TD
     class legado,estoque,lotes,catalogo coreCard
     class rel outputCard
     class snapshot,banco storageCard
+    class fontes,pacote outputCard
     style core fill:#dce7fa,stroke:#5975a2,color:#17243b,rx:12px,ry:12px
     style output fill:#dceee5,stroke:#537b66,color:#17243b,rx:12px,ry:12px
     style storage fill:#f5e6d9,stroke:#95664c,color:#17243b,rx:12px,ry:12px
@@ -271,4 +277,7 @@ modificar nomes ou dados originais. Use um renderizador seguro; isso não
 constitui sanitização de HTML renderizado. Consulte o
 [guia do candidato 0.1.0](docs/CANDIDATO.md) para gerar ZIP de fontes
 reproduzível, testar o consumidor extraído e medir relatórios sem Oracle.
+O empacotador recusa links físicos múltiplos e mudanças detectadas nos
+arquivos durante a leitura, sem gerar ZIP nessa condição. Use diretórios
+de trabalho confiáveis; não se trata de um snapshot atômico.
 A licença autoral permanece indefinida; não é distribuição comercial.
