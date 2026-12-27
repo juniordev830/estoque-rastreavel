@@ -177,6 +177,20 @@ public final class RelatoriosEstoque {
         return gerarEventosCsv(estoque.historicoNoPeriodo(sku, local, inicio, fim), false);
     }
 
+    /** Contagem de registros por tipo no intervalo, sem identificar produto, local ou reserva. */
+    public String exportarContagemEventosCsv(Instant inicio, Instant fim) {
+        var contagens = new java.util.EnumMap<EstoqueLocalizado.TipoEvento, Long>(
+                EstoqueLocalizado.TipoEvento.class);
+        for (var evento : estoque.historicoNoPeriodo(null, null, inicio, fim)) {
+            contagens.merge(evento.tipo(), 1L, Long::sum);
+        }
+        var linhas = new StringBuilder("tipo;eventos\n");
+        for (var tipo : EstoqueLocalizado.TipoEvento.values()) {
+            linhas.append(tipo).append(';').append(contagens.getOrDefault(tipo, 0L)).append('\n');
+        }
+        return linhas.toString();
+    }
+
     /** Exporta a trilha correlacionável, acrescentando o ID da reserva ao CSV legado. */
     public String exportarEventosRastreaveisCsv() {
         return gerarEventosCsv(estoque.historico(null, null), true);

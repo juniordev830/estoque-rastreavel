@@ -170,6 +170,28 @@ class RelatoriosEstoqueTest {
         assertEquals(completo, relatorios.exportarEventosCsv());
     }
 
+    @Test void exportaContagemPorTipoSemIdentificarProdutosLocaisOuReferencias() {
+        estoque.receber("A", "L1", 6, "NF-FICTICIA");
+        estoque.transferir("A", "L1", "L2", 2, "TRANSF-FICTICIA");
+        var reserva = estoque.reservar("A", "L2", 1, "PED-FICTICIO");
+        estoque.cancelarReserva(reserva.id());
+        var antes = estoque.historico(null, null);
+        var instante = CLOCK.instant();
+        assertEquals("tipo;eventos\nENTRADA;1\nSAIDA;0\nTRANSFERENCIA_ORIGEM;1\n"
+                + "TRANSFERENCIA_DESTINO;1\nRESERVA;1\nATENDIMENTO;0\nCANCELAMENTO;1\nAJUSTE;0\n",
+                relatorios.exportarContagemEventosCsv(instante, instante));
+        assertEquals("tipo;eventos\nENTRADA;0\nSAIDA;0\nTRANSFERENCIA_ORIGEM;0\n"
+                + "TRANSFERENCIA_DESTINO;0\nRESERVA;0\nATENDIMENTO;0\nCANCELAMENTO;0\nAJUSTE;0\n",
+                relatorios.exportarContagemEventosCsv(instante.minusSeconds(1), instante.minusSeconds(1)));
+        assertThrows(IllegalArgumentException.class,
+                () -> relatorios.exportarContagemEventosCsv(instante, instante.minusNanos(1)));
+        assertThrows(IllegalArgumentException.class,
+                () -> relatorios.exportarContagemEventosCsv(null, instante));
+        assertEquals(antes, estoque.historico(null, null));
+        assertEquals(4, estoque.consultar("A", "L1").quantidadeFisica());
+        assertEquals(2, estoque.consultar("A", "L2").disponivel());
+    }
+
     @Test void csvRastreavelPreservaCsvLegadoEIdentificaReservas() {
         estoque.receber("A", "L1", 6, "NF");
         var primeira = estoque.reservar("A", "L1", 2, "PED");

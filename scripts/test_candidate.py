@@ -79,6 +79,10 @@ public class TrilhaReserva {
         if (!porProduto.equals(java.util.List.of(new RelatoriosEstoque.ResumoProduto(
                 "A", CatalogoProdutos.Unidade.UNIDADE, true, 4, 0, 4))))
             throw new AssertionError("Quantidades agregadas por SKU incorretas");
+        var counts = report.exportarContagemEventosCsv(Instant.MIN, Instant.MAX);
+        if (!counts.equals("tipo;eventos\\nENTRADA;1\\nSAIDA;0\\nTRANSFERENCIA_ORIGEM;0\\n"
+                + "TRANSFERENCIA_DESTINO;0\\nRESERVA;2\\nATENDIMENTO;1\\nCANCELAMENTO;1\\nAJUSTE;0\\n"))
+            throw new AssertionError("Contagem privada de eventos incorreta");
         var resumo = report.resumo();
         if (resumo.unidadesFisicas() != 4 || resumo.reservasAtivas() != 0
             || resumo.unidadesReservadas() != 0)
