@@ -46,7 +46,7 @@ flowchart TD
             catalogo("Cadastro, texto validado e auditoria<br/>CatalogoProdutos.java")
         end
         subgraph output["RELATÓRIOS"]
-            rel("Visão consistente, totais por SKU, contagem e CSV/Markdown<br/>RelatoriosEstoque.java")
+            rel("Visão consistente, totais por SKU, contagem e CSV/Markdown validados<br/>RelatoriosEstoque.java")
         end
         subgraph storage["PERSISTÊNCIA OPCIONAL"]
             snapshot("Captura de posições<br/>SnapshotPosicaoOracle.java")
@@ -150,8 +150,10 @@ for (var item : relatorios.resumoPorProduto()) {
 - Quantidades devem ser positivas; saldos não podem ficar negativos.
 - Campos textuais do catálogo, locais e referências de operações são de uma linha:
   rejeitam controles C0/C1 (incluindo DEL), separadores Unicode de linha/parágrafo
-  e pares UTF-16 incompletos antes de remover espaços das bordas. Acentos e
-  emojis válidos são preservados; a recusa não grava saldo, histórico ou auditoria.
+  e pares UTF-16 incompletos antes de remover espaços das bordas. Também
+  recusam controles explícitos de direção bidirecional (U+061C, U+200E/U+200F,
+  U+202A–U+202E e U+2066–U+2069), que podem reorganizar visualmente células
+  em relatórios. Acentos, letras RTL comuns e emojis com ZWJ são preservados; a recusa não grava saldo, histórico ou auditoria.
 - Os códigos de SKU, fornecedor, local e lote têm no máximo 50 unidades UTF-16,
   inclusive após a normalização em maiúsculas. Expansões Unicode que excedem
   esse limite são recusadas antes do cadastro, evitando códigos inacessíveis

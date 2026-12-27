@@ -105,7 +105,11 @@ public final class CatalogoProdutos {
         // codePoints preserves valid supplementary pairs and exposes isolated surrogates.
         if (valor.codePoints().anyMatch(c -> Character.isISOControl(c)
                 || (c >= Character.MIN_SURROGATE && c <= Character.MAX_SURROGATE)
-                || c == 0x2028 || c == 0x2029))
+                || c == 0x2028 || c == 0x2029
+                // Explicit direction controls can visually reorder report cells.
+                || c == 0x061C || c == 0x200E || c == 0x200F
+                || (c >= 0x202A && c <= 0x202E)
+                || (c >= 0x2066 && c <= 0x2069)))
             throw new IllegalArgumentException(campo + " contém caracteres inválidos");
         var texto = valor.trim();
         if (texto.length() > limite)

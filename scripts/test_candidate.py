@@ -140,6 +140,13 @@ public class TrilhaReserva {
         if (estoque.consultar("A", "DEP").quantidadeFisica() != 6
             || estoque.historico(null, null).size() != 1)
             throw new AssertionError("Texto invalido alterou estoque");
+        try {
+            estoque.receber("A", "DEP", 1, "Ficticio" + (char) 0x202E);
+            throw new AssertionError("Controle bidirecional aceito");
+        } catch (IllegalArgumentException esperado) { }
+        if (estoque.consultar("A", "DEP").quantidadeFisica() != 6
+            || estoque.historico(null, null).size() != 1)
+            throw new AssertionError("Controle bidirecional alterou estoque");
         var a = estoque.reservar("A", "DEP", 2, "PED");
         var b = estoque.reservar("A", "DEP", 2, "PED");
         estoque.cancelarReserva(b.id());

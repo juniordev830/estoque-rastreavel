@@ -322,6 +322,35 @@ class RelatoriosEstoqueTest {
         assertTrue(csv.contains(";3\n"));
     }
 
+    @Test void controlesBidirecionaisNaoAlteramCatalogoOuEstoque() {
+        estoque.receber("A", "L1", 5, "ENTRADA FICTÍCIA");
+        var produto = catalogo.obterProduto("A");
+        var auditoria = catalogo.auditoria();
+        var historico = estoque.historico(null, null);
+        var csv = relatorios.exportarEventosCsv();
+        var markdown = relatorios.relatorioMarkdown();
+        for (int ponto : new int[]{0x061C, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C,
+                0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069}) {
+            var ambíguo = "Fictício" + Character.toString(ponto) + "123";
+            assertThrows(IllegalArgumentException.class, () -> catalogo.atualizarProduto("A",
+                    ambíguo, "TI", CatalogoProdutos.Unidade.UNIDADE, 5, 20, BigDecimal.ONE));
+            assertThrows(IllegalArgumentException.class, () -> estoque.receber("A", "L1", 1, ambíguo));
+            assertEquals(produto, catalogo.obterProduto("A"));
+            assertEquals(auditoria, catalogo.auditoria());
+            assertEquals(historico, estoque.historico(null, null));
+            assertEquals(5, estoque.saldoTotal("A"));
+            assertEquals(csv, relatorios.exportarEventosCsv());
+            assertEquals(markdown, relatorios.relatorioMarkdown());
+        }
+        var legítimo = "وثيقة 👩‍💻";
+        catalogo.atualizarProduto("A", legítimo, "TI",
+                CatalogoProdutos.Unidade.UNIDADE, 5, 20, BigDecimal.ONE);
+        estoque.receber("A", "L1", 1, legítimo);
+        assertEquals(legítimo, catalogo.obterProduto("A").nome());
+        assertTrue(relatorios.exportarPosicoesCsv().contains(legítimo));
+        assertTrue(relatorios.exportarEventosCsv().contains(legítimo));
+    }
+
     @Test void csvProtegeFormulaNaReferencia() {
         estoque.receber("A", "L1", 5, "=2+2");
         assertTrue(relatorios.exportarEventosCsv().contains("\"'=2+2\""));
