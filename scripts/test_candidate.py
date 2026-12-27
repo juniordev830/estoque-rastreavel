@@ -5,10 +5,84 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
+import package_candidate
 from package_candidate import FILES, build
 
 class CandidateTest(unittest.TestCase):
+    def test_candidate_refuses_linked_or_changed_source(self):
+        # Use a separate fictitious input tree; never touch the actual sources.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "ficticio.java"
+            private = root / "outro.txt"
+            private.write_bytes(b"fixture privately held")
+            os.link(private, source)
+            with patch.object(package_candidate, "ROOT", root), patch.object(package_candidate, "FILES", (source.name,)):
+                with self.assertRaises(ValueError):
+                    build(root / "hardlink.zip")
+                self.assertFalse((root / "hardlink.zip").exists())
+                self.assertEqual(private.read_bytes(), b"fixture privately held")
+                source.unlink()
+                source.write_bytes(b"source fixture")
+                real_fstat = os.fstat
+                changed = False
+
+                def mutate_after_open(fd):
+                    nonlocal changed
+                    info = real_fstat(fd)
+                    if not changed:
+                        changed = True
+                        with source.open("ab") as stream:
+                            stream.write(b" changed")
+                    return info
+
+                with patch.object(package_candidate.os, "fstat", side_effect=mutate_after_open):
+                    with self.assertRaises(ValueError):
+                        build(root / "changed.zip")
+                self.assertTrue(changed)
+                self.assertFalse((root / "changed.zip").exists())
+                self.assertEqual(source.read_bytes(), b"source fixture changed")
+                build(root / "stable.zip")
+                with ZipFile(root / "stable.zip") as archive:
+                    self.assertEqual(archive.read(source.name), b"source fixture changed")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX path replacement and FIFO")
+    def test_candidate_refuses_path_substitution_and_special_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "source.java"
+            original = root / "original.txt"
+            original.write_bytes(b"synthetic original")
+            source.symlink_to(original)
+            with patch.object(package_candidate, "ROOT", root), patch.object(package_candidate, "FILES", (source.name,)):
+                with self.assertRaises(ValueError):
+                    build(root / "symlink.zip")
+                source.unlink()
+                os.mkfifo(source)
+                with self.assertRaises(ValueError):
+                    build(root / "fifo.zip")
+                source.unlink()
+                source.write_bytes(b"synthetic source")
+                real_fstat = os.fstat
+                changed = False
+
+                def substitute_after_open(fd):
+                    nonlocal changed
+                    info = real_fstat(fd)
+                    if not changed:
+                        changed = True
+                        os.replace(original, source)
+                    return info
+
+                with patch.object(package_candidate.os, "fstat", side_effect=substitute_after_open):
+                    with self.assertRaises(ValueError):
+                        build(root / "substitution.zip")
+                self.assertTrue(changed)
+                self.assertEqual(source.read_bytes(), b"synthetic original")
+                self.assertEqual(list(root.glob("*.zip")), [])
+
     def test_candidate(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

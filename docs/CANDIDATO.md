@@ -13,6 +13,14 @@ python3 scripts/package_candidate.py estoque-rastreavel-0.1.0.zip
 python3 scripts/test_candidate.py
 ```
 
+O empacotador recusa arquivos não regulares, links simbólicos e links físicos
+múltiplos. Compara identidade, tamanho, links e metadados de modificação
+do descritor antes/depois da leitura com o caminho atual. Uma alteração
+detectada interrompe a coleta antes de criar o ZIP; os testes usam arquivos
+fictícios e simulam substituições e alterações concorrentes. Essa verificação
+não bloqueia escritores externos nem garante um snapshot de todos os arquivos
+ou proteção completa contra corridas adversariais; use diretórios confiáveis.
+
 O teste gera dois ZIPs iguais, confere manifesto SHA-256, extrai em diretório
 limpo, compila com javac e executa o consumidor de depósito, transferência e
 reserva, além de validar a trilha por ID de duas reservas idênticas, o CSV rastreável, a contagem de eventos sem identificação e a rejeição de catálogo não associado ao estoque, sem baixar dependências nem conectar a banco. Dentro da extração:
