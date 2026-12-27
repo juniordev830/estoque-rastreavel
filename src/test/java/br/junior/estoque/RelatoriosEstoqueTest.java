@@ -144,6 +144,27 @@ class RelatoriosEstoqueTest {
                 .filter(p -> p.sku().equals("A")).findFirst().orElseThrow().disponivel());
     }
 
+    @Test void csvProtegePrefixosDeFormulaAposEspacosEFormatosUnicodeSemAlterarDados() {
+        String[] textos = {"\u00A0=1+2", "\u200B+3", "\u2060@x", "\uFEFF-1", "＝1"};
+        for (int i = 0; i < textos.length; i++) {
+            String sku = "F" + i;
+            String texto = textos[i];
+            catalogo.cadastrarProduto(sku, texto, "Teste",
+                    CatalogoProdutos.Unidade.UNIDADE, 2, 10, BigDecimal.ONE);
+            estoque.receber(sku, "L1", 1, texto);
+            String protegido = "\"'" + texto + "\"";
+            assertTrue(relatorios.exportarPosicoesCsv().contains(protegido));
+            assertTrue(relatorios.exportarReposicaoCsv().contains(protegido));
+            assertTrue(relatorios.exportarEventosCsv().contains(protegido));
+            assertEquals(texto, catalogo.obterProduto(sku).nome());
+            assertEquals(texto, estoque.historico(sku, "L1").get(0).referencia());
+        }
+        catalogo.cadastrarProduto("VALIDO", "Texto\u200D👩‍🔧", "Teste",
+                CatalogoProdutos.Unidade.UNIDADE, 2, 10, BigDecimal.ONE);
+        estoque.receber("VALIDO", "L1", 1, "Texto legítimo");
+        assertTrue(relatorios.exportarPosicoesCsv().contains("\"Texto\u200D👩‍🔧\""));
+    }
+
     @Test void exportaApenasCabecalhoQuandoNaoHaReposicao() {
         estoque.receber("A", "L1", 5, "NF");
         catalogo.alterarAtivo("B", false);

@@ -202,7 +202,7 @@ for (var item : relatorios.resumoPorProduto()) {
   `confirmarConsumo(plano, referencia)`. Uma separação diferente não baixa
   saldo. Cada plano só pode ser confirmado uma vez, na mesma instância
   que o emitiu; ele não reserva lotes nem é persistido. Veja os [critérios de confirmação](docs/specs/003-confirmar-plano-fefo.md).
-- Exportações CSV colocam campos entre aspas, duplicam aspas internas e mitigam fórmulas.
+- Exportações CSV colocam campos entre aspas, duplicam aspas internas e mitigam fórmulas prefixando apóstrofo em células com sinais de fórmula, inclusive variantes de largura cheia e após espaços ou caracteres de formato Unicode. O valor cadastrado permanece intacto; importe como texto e revise dados não confiáveis, pois não há garantia para todos os leitores de planilhas.
 - Eventos e snapshots retornados são imutáveis para os consumidores.
 - Relatórios exigem a mesma instância de catálogo usada pelo estoque. Resumo,
   posições, reposição e Markdown combinam dados sob os monitores de estoque

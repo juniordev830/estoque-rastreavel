@@ -152,6 +152,20 @@ public class TrilhaReserva {
         estoque.cancelarReserva(b.id());
         estoque.atenderReserva(a.id());
         var report = new RelatoriosEstoque(catalogo, estoque);
+        var protegido = new CatalogoProdutos();
+        String texto = "\u200B=1+2";
+        protegido.cadastrarProduto("F", texto, "Teste",
+            CatalogoProdutos.Unidade.UNIDADE, 2, 10, BigDecimal.ONE);
+        var ficticio = new EstoqueLocalizado(protegido);
+        ficticio.cadastrarLocal("DEP", "Ficticio");
+        ficticio.receber("F", "DEP", 1, texto);
+        var csv = new RelatoriosEstoque(protegido, ficticio);
+        if (!csv.exportarPosicoesCsv().contains("'" + texto)
+            || !csv.exportarReposicaoCsv().contains("'" + texto)
+            || !csv.exportarEventosCsv().contains("'" + texto)
+            || !protegido.obterProduto("F").nome().equals(texto)
+            || !ficticio.historico("F", "DEP").get(0).referencia().equals(texto))
+            throw new AssertionError("Protecao CSV ou dados originais incorretos");
         try {
             new RelatoriosEstoque(new CatalogoProdutos(), estoque);
             throw new AssertionError("Catalogo diferente foi aceito");

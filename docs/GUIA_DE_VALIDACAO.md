@@ -65,3 +65,5 @@ Se o escopo for ampliado, avaliar persistência transacional de catálogo, saldo
 - [ ] Revisão em branch, sem merge automático.
 
 Valide nomes e referências fictícias contendo controles C0/C1, DEL, separadores Unicode e substitutos UTF-16 isolados: devem falhar antes de qualquer alteração no catálogo, no saldo ou na trilha. Acentos, emojis válidos e espaços comuns nas bordas preservam o comportamento documentado.
+
+- Conferir a proteção de células CSV em posições, reposição e histórico com espaços Unicode, marcas de formato e sinais de largura cheia antes de valores semelhantes a fórmulas. A proteção é apenas da saída; nome, referência e histórico originais devem permanecer intactos.

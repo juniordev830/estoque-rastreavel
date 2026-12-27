@@ -127,7 +127,18 @@ public final class RelatoriosEstoque {
 
     private static String csv(String texto) {
         if (texto == null) texto = "";
-        if (!texto.isEmpty() && "=+-@\t\r".indexOf(texto.charAt(0)) >= 0)
+        // Some spreadsheet importers may ignore spacing or invisible format
+        // characters. Guard the first significant character without changing
+        // the stored value; keep the existing tab/CR prefix protection.
+        int i = 0;
+        while (i < texto.length()) {
+            int c = texto.codePointAt(i);
+            if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)
+                    && Character.getType(c) != Character.FORMAT) break;
+            i += Character.charCount(c);
+        }
+        if ((!texto.isEmpty() && "\t\r".indexOf(texto.charAt(0)) >= 0)
+                || (i < texto.length() && "=+-@＝＋－＠".indexOf(texto.codePointAt(i)) >= 0))
             texto = "'" + texto;
         return "\"" + texto.replace("\"", "\"\"") + "\"";
     }
