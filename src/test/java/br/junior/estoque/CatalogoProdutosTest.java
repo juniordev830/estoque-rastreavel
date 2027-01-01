@@ -159,6 +159,31 @@ class CatalogoProdutosTest {
         assertEquals(1, catalogo.listarProdutos(null, null, true).size());
     }
 
+    @Test void filtrosMalformadosNaoAmpliamConsultaNemAlteramCatalogo() {
+        var primeiro = cadastrar("A");
+        var segundo = catalogo.cadastrarProduto("B", "Peça 🚲", "Vídeo",
+                CatalogoProdutos.Unidade.UNIDADE, 1, 10, BigDecimal.TEN);
+        var produtos = catalogo.listarProdutos(null, null, null);
+        var auditoria = catalogo.auditoria();
+
+        // In particular, trim() silently removed a control-only filter and
+        // made the lookup equivalent to omitting the filter entirely.
+        var invalidos = List.of("\u0000", "\t", "\r\n", " \u001b ", "\u007f",
+                "\u0085", "Item\u2028", "Item\u2029", "Item\u202e",
+                "Item\u2066", "Item\uD800", "Item\uDC00", "\tMouse");
+        for (var invalido : invalidos) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> catalogo.listarProdutos(invalido, null, null));
+            assertThrows(IllegalArgumentException.class,
+                    () -> catalogo.listarProdutos(null, invalido, null));
+        }
+        assertEquals(produtos, catalogo.listarProdutos("", "   ", null));
+        assertEquals(List.of(primeiro), catalogo.listarProdutos(" mou ", "periféricos", null));
+        assertEquals(List.of(segundo), catalogo.listarProdutos("🚲", " VÍDEO ", true));
+        assertEquals(produtos, catalogo.listarProdutos(null, null, null));
+        assertEquals(auditoria, catalogo.auditoria());
+    }
+
     @Test void retornaProdutosOrdenadosPorSku() {
         cadastrar("Z");
         cadastrar("B");

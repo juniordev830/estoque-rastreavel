@@ -488,4 +488,124 @@ class RelatoriosEstoqueTest {
             pool.shutdownNow();
         }
     }
+    @Test void resumoPorUnidadeSeparaMedidasIncluiInativosSemDivulgarSku() {
+        catalogo.cadastrarProduto("LITROS", "Segredo fictício", "Teste",
+                CatalogoProdutos.Unidade.LITRO, 1, 10, BigDecimal.ONE);
+        catalogo.cadastrarProduto("CAIXAS", "Caixa vazia", "Teste",
+                CatalogoProdutos.Unidade.CAIXA, 0, 10, BigDecimal.ONE);
+        estoque.receber("A", "L1", Integer.MAX_VALUE, "NF");
+        estoque.receber("A", "L2", Integer.MAX_VALUE, "NF");
+        estoque.reservar("A", "L1", 3, "PED");
+        estoque.receber("B", "L1", 2, "NF");
+        catalogo.alterarAtivo("B", false);
+        estoque.receber("LITROS", "L1", 7, "NF");
+        var antes = estoque.historico(null, null);
+        var resumo = relatorios.resumoPorUnidade();
+        assertEquals(java.util.List.of(
+                new RelatoriosEstoque.ResumoUnidade(CatalogoProdutos.Unidade.UNIDADE, 2, 1, 4294967296L, 3, 4294967293L),
+                new RelatoriosEstoque.ResumoUnidade(CatalogoProdutos.Unidade.CAIXA, 1, 1, 0, 0, 0),
+                new RelatoriosEstoque.ResumoUnidade(CatalogoProdutos.Unidade.LITRO, 1, 1, 7, 0, 7)), resumo);
+        assertEquals("unidade;produtos;ativos;fisico;reservado;disponivel\nUNIDADE;2;1;4294967296;3;4294967293\nCAIXA;1;1;0;0;0\nLITRO;1;1;7;0;7\n",
+                relatorios.exportarResumoPorUnidadeCsv());
+        assertThrows(UnsupportedOperationException.class, () -> resumo.clear());
+        assertEquals(antes, estoque.historico(null, null));
+        estoque.retirar("LITROS", "L1", 1, "SAIDA");
+        assertEquals(7, resumo.get(2).fisico());
+        assertEquals(6, relatorios.resumoPorUnidade().get(2).fisico());
+    }
+
+    @Test void resumoPorUnidadeVazioTemSomenteCabecalho() {
+        var vazio = new CatalogoProdutos(CLOCK);
+        var relatorio = new RelatoriosEstoque(vazio, new EstoqueLocalizado(vazio, CLOCK), CLOCK);
+        assertTrue(relatorio.resumoPorUnidade().isEmpty());
+        assertEquals("unidade;produtos;ativos;fisico;reservado;disponivel\n",
+                relatorio.exportarResumoPorUnidadeCsv());
+    }
+    @Test void reposicaoPorUnidadeRespeitaReservasMinimoEInativos() {
+        catalogo.cadastrarProduto("C", "Item fictício", "Teste",
+                CatalogoProdutos.Unidade.LITRO, 3, 12, BigDecimal.ONE);
+        catalogo.cadastrarProduto("D", "Inativo", "Teste",
+                CatalogoProdutos.Unidade.LITRO, 5, 20, BigDecimal.ONE);
+        catalogo.alterarAtivo("D", false);
+        estoque.receber("A", "L1", 5, "NF");
+        estoque.reservar("A", "L1", 1, "PED");
+        estoque.receber("B", "L2", 2, "NF");
+        var antes = estoque.historico(null, null);
+        var resumo = relatorios.reposicaoPorUnidade();
+        assertEquals(java.util.List.of(
+                new RelatoriosEstoque.ReposicaoUnidade(CatalogoProdutos.Unidade.UNIDADE, 1, 16),
+                new RelatoriosEstoque.ReposicaoUnidade(CatalogoProdutos.Unidade.LITRO, 1, 12)), resumo);
+        assertEquals("unidade;produtos;sugerido\nUNIDADE;1;16\nLITRO;1;12\n",
+                relatorios.exportarReposicaoPorUnidadeCsv());
+        assertThrows(UnsupportedOperationException.class, resumo::clear);
+        assertEquals(antes, estoque.historico(null, null));
+        estoque.receber("A", "L1", 1, "NF");
+        assertEquals(16, resumo.get(0).sugerido());
+        assertEquals(1, relatorios.reposicaoPorUnidade().size());
+    }
+
+    @Test void reposicaoPorUnidadeVaziaQuandoNenhumProdutoAbaixoDoMinimo() {
+        estoque.receber("A", "L1", 5, "NF");
+        estoque.receber("B", "L2", 2, "NF");
+        assertTrue(relatorios.reposicaoPorUnidade().isEmpty());
+        assertEquals("unidade;produtos;sugerido\n", relatorios.exportarReposicaoPorUnidadeCsv());
+    }
+    @Test void reposicaoPorUnidadeUsaLongParaSomaDeProdutos() {
+        var vazio = new CatalogoProdutos(CLOCK);
+        for (String sku : java.util.List.of("X", "Y")) {
+            vazio.cadastrarProduto(sku, "Item", "Teste", CatalogoProdutos.Unidade.CAIXA,
+                    1, Integer.MAX_VALUE, BigDecimal.ONE);
+        }
+        var relatorio = new RelatoriosEstoque(vazio, new EstoqueLocalizado(vazio, CLOCK), CLOCK);
+        assertEquals(java.util.List.of(new RelatoriosEstoque.ReposicaoUnidade(
+                CatalogoProdutos.Unidade.CAIXA, 2, 4294967294L)), relatorio.reposicaoPorUnidade());
+    }
+    @Test void resumoReservasHistoricoIncluiLimitesEIgnoraFuturas() {
+        var instante = new java.util.concurrent.atomic.AtomicReference<>(CLOCK.instant());
+        var relogio = new Clock() {
+            public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
+            public Clock withZone(java.time.ZoneId zona) { return Clock.fixed(instante.get(), zona); }
+            public Instant instant() { return instante.get(); }
+        };
+        var local = new EstoqueLocalizado(catalogo, relogio);
+        local.cadastrarLocal("DEP", "Fictício");
+        local.receber("A", "DEP", 12, "NF");
+        var primeira = local.reservar("A", "DEP", 3, "PED-PRIVADO");
+        var segunda = local.reservar("A", "DEP", 2, "PED-PRIVADO");
+        instante.set(CLOCK.instant().plusSeconds(1));
+        local.atenderReserva(primeira.id());
+        instante.set(CLOCK.instant().plusSeconds(2));
+        local.cancelarReserva(segunda.id());
+        local.reservar("A", "DEP", 1, "PED-PRIVADO");
+        var report = new RelatoriosEstoque(catalogo, local, relogio);
+        var antes = local.historico(null, null);
+        assertEquals(new RelatoriosEstoque.ResumoReservas(0, 0, 0),
+                report.resumoReservasEm(CLOCK.instant().minusNanos(1)));
+        var passado = report.resumoReservasEm(CLOCK.instant());
+        assertEquals(new RelatoriosEstoque.ResumoReservas(2, 0, 0), passado);
+        assertEquals(new RelatoriosEstoque.ResumoReservas(1, 1, 0),
+                report.resumoReservasEm(CLOCK.instant().plusSeconds(1)));
+        assertEquals(new RelatoriosEstoque.ResumoReservas(1, 1, 1),
+                report.resumoReservasEm(CLOCK.instant().plusSeconds(2)));
+        assertEquals("estado;reservas\nATIVA;1\nATENDIDA;1\nCANCELADA;1\n",
+                report.exportarResumoReservasCsv(CLOCK.instant().plusSeconds(2)));
+        assertEquals(antes, local.historico(null, null));
+        assertEquals(new RelatoriosEstoque.ResumoReservas(2, 0, 0), passado);
+    }
+
+    @Test void resumoReservasVazioEReferenciaObrigatoria() {
+        assertEquals(new RelatoriosEstoque.ResumoReservas(0, 0, 0),
+                relatorios.resumoReservasEm(CLOCK.instant()));
+        assertEquals("estado;reservas\nATIVA;0\nATENDIDA;0\nCANCELADA;0\n",
+                relatorios.exportarResumoReservasCsv(CLOCK.instant()));
+        assertThrows(NullPointerException.class, () -> relatorios.resumoReservasEm(null));
+    }
+
+    @Test void resumoReservasFinalizadasNoMesmoInstanteNaoFicamAtivas() {
+        estoque.receber("A", "L1", 10, "NF");
+        var reserva = estoque.reservar("A", "L1", 3, "PED");
+        estoque.cancelarReserva(reserva.id());
+        assertEquals(new RelatoriosEstoque.ResumoReservas(0, 0, 1),
+                relatorios.resumoReservasEm(CLOCK.instant()));
+    }
 }

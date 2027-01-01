@@ -67,3 +67,9 @@ Se o escopo for ampliado, avaliar persistência transacional de catálogo, saldo
 Valide nomes e referências fictícias contendo controles C0/C1, DEL, separadores Unicode e substitutos UTF-16 isolados: devem falhar antes de qualquer alteração no catálogo, no saldo ou na trilha. Acentos, emojis válidos e espaços comuns nas bordas preservam o comportamento documentado.
 
 - Conferir a proteção de células CSV em posições, reposição e histórico com espaços Unicode, marcas de formato e sinais de largura cheia antes de valores semelhantes a fórmulas. A proteção é apenas da saída; nome, referência e histórico originais devem permanecer intactos.
+
+- Na consulta de produtos, filtros de termo e categoria com controles antes/depois do texto, separadores de linha/parágrafo, controles bidirecionais ou substitutos UTF-16 sem par são recusados, sem ampliar a listagem. Verificar compatibilidade de filtros nulos/vazios/espaços comuns, consulta parcial e Unicode válido e conferir auditoria inalterada. O consumidor extraído repete a recusa de filtro com NUL.
+
+## Resumo por unidade de medida
+
+Os testes de `RelatoriosEstoqueTest` verificam separação entre unidades, saldo zero, produtos inativos, valores acima de `Integer.MAX_VALUE`, imutabilidade e ausência de gravação. O teste de pacote também executa a exportação agregada a partir da biblioteca extraída.

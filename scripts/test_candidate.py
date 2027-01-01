@@ -83,6 +83,48 @@ class CandidateTest(unittest.TestCase):
                 self.assertEqual(source.read_bytes(), b"synthetic original")
                 self.assertEqual(list(root.glob("*.zip")), [])
 
+    def test_candidate_rejects_large_or_changed_earlier_member(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            a, b = root / "a.java", root / "b.java"
+            a.write_bytes(b"x" * 2_000_001)
+            b.write_bytes(b"b")
+            with patch.object(package_candidate, "ROOT", root), patch.object(package_candidate, "FILES", (a.name, b.name)):
+                with self.assertRaises(ValueError):
+                    build(root / "large.zip")
+                self.assertFalse((root / "large.zip").exists())
+                a.write_bytes(b"x" * 2_000_000)
+                build(root / "exact.zip")
+                a.write_bytes(b"a")
+                original = package_candidate.read_source
+
+                def changed(path):
+                    data = original(path)
+                    if path == b:
+                        a.write_bytes(b"changed")
+                    return data
+
+                with patch.object(package_candidate, "read_source", side_effect=changed):
+                    with self.assertRaises(ValueError):
+                        build(root / "changed.zip")
+                self.assertFalse((root / "changed.zip").exists())
+
+    def test_candidate_preserves_destination_on_write_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "a.java").write_bytes(b"synthetic source")
+            output = root / "candidate.zip"
+            with patch.object(package_candidate, "ROOT", root), patch.object(package_candidate, "FILES", ("a.java",)):
+                with patch.object(ZipFile, "writestr", side_effect=OSError("simulated storage failure")):
+                    with self.assertRaises(OSError):
+                        build(output)
+                self.assertFalse(output.exists())
+                self.assertEqual(sorted(p.name for p in root.iterdir()), ["a.java"])
+                output.write_bytes(b"previous")
+                with self.assertRaises(FileExistsError):
+                    build(output)
+                self.assertEqual(output.read_bytes(), b"previous")
+
     def test_candidate(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -130,6 +172,17 @@ public class TrilhaReserva {
         if (catalogo.listarProdutos(null, null, null).size() != 1
             || catalogo.auditoria().size() != 1)
             throw new AssertionError("Codigo invalido alterou catalogo");
+        for (boolean termo : new boolean[]{true, false}) {
+            String filtro = "" + (char) 0;
+            try {
+                catalogo.listarProdutos(termo ? filtro : null, termo ? null : filtro, null);
+                throw new AssertionError("Filtro malformado ampliou consulta");
+            } catch (IllegalArgumentException esperado) { }
+        }
+        if (catalogo.listarProdutos("  item ", "teste", null).size() != 1
+            || catalogo.listarProdutos("", "  ", null).size() != 1
+            || catalogo.auditoria().size() != 1)
+            throw new AssertionError("Consulta valida ou auditoria inconsistente");
         var estoque = new EstoqueLocalizado(catalogo);
         estoque.cadastrarLocal("DEP", "Deposito");
         estoque.receber("A", "DEP", 6, "NF");
@@ -174,10 +227,28 @@ public class TrilhaReserva {
         if (!porProduto.equals(java.util.List.of(new RelatoriosEstoque.ResumoProduto(
                 "A", CatalogoProdutos.Unidade.UNIDADE, true, 4, 0, 4))))
             throw new AssertionError("Quantidades agregadas por SKU incorretas");
+        if (!report.exportarResumoPorUnidadeCsv().equals(
+                "unidade;produtos;ativos;fisico;reservado;disponivel\\nUNIDADE;1;1;4;0;4\\n"))
+            throw new AssertionError("Resumo por unidade incorreto");
+        if (!report.exportarReposicaoPorUnidadeCsv().equals("unidade;produtos;sugerido\\n"))
+            throw new AssertionError("Reposicao por unidade vazia incorreta");
+        var catalogoReposicao = new CatalogoProdutos();
+        catalogoReposicao.cadastrarProduto("R", "Ficticio", "Teste",
+            CatalogoProdutos.Unidade.LITRO, 1, 10, BigDecimal.ONE);
+        var estoqueReposicao = new EstoqueLocalizado(catalogoReposicao);
+        var relatorioReposicao = new RelatoriosEstoque(catalogoReposicao, estoqueReposicao);
+        if (!relatorioReposicao.exportarReposicaoPorUnidadeCsv().equals(
+                "unidade;produtos;sugerido\\nLITRO;1;10\\n")
+                || !estoqueReposicao.historico(null, null).isEmpty())
+            throw new AssertionError("Reposicao agregada incorreta");
         var counts = report.exportarContagemEventosCsv(Instant.MIN, Instant.MAX);
         if (!counts.equals("tipo;eventos\\nENTRADA;1\\nSAIDA;0\\nTRANSFERENCIA_ORIGEM;0\\n"
                 + "TRANSFERENCIA_DESTINO;0\\nRESERVA;2\\nATENDIMENTO;1\\nCANCELAMENTO;1\\nAJUSTE;0\\n"))
             throw new AssertionError("Contagem privada de eventos incorreta");
+        if (!report.exportarResumoReservasCsv(Instant.MAX).equals(
+                "estado;reservas\\nATIVA;0\\nATENDIDA;1\\nCANCELADA;1\\n")
+                || report.resumoReservasEm(Instant.MIN).ativas() != 0)
+            throw new AssertionError("Resumo historico incorreto");
         var resumo = report.resumo();
         if (resumo.unidadesFisicas() != 4 || resumo.reservasAtivas() != 0
             || resumo.unidadesReservadas() != 0)

@@ -16,14 +16,18 @@ python3 scripts/test_candidate.py
 O empacotador recusa arquivos não regulares, links simbólicos e links físicos
 múltiplos. Compara identidade, tamanho, links e metadados de modificação
 do descritor antes/depois da leitura com o caminho atual. Uma alteração
-detectada interrompe a coleta antes de criar o ZIP; os testes usam arquivos
+detectada interrompe a coleta ou a publicação do ZIP. Cada fonte tem limite de
+2.000.000 bytes; o conjunto inteiro é reconferido antes da montagem e novamente
+antes da publicação exclusiva por hardlink. O ZIP temporário é validado por CRC
+e lista, sincronizado e removido ao final, inclusive em falha. O destino deve
+suportar hardlinks; arquivo existente não é sobrescrito. Os testes usam arquivos
 fictícios e simulam substituições e alterações concorrentes. Essa verificação
 não bloqueia escritores externos nem garante um snapshot de todos os arquivos
 ou proteção completa contra corridas adversariais; use diretórios confiáveis.
 
 O teste gera dois ZIPs iguais, confere manifesto SHA-256, extrai em diretório
 limpo, compila com javac e executa o consumidor de depósito, transferência e
-reserva, além de validar a trilha por ID de duas reservas idênticas, o CSV rastreável, a contagem de eventos sem identificação e a rejeição de catálogo não associado ao estoque, sem baixar dependências nem conectar a banco. Dentro da extração:
+reserva, além de validar a trilha por ID de duas reservas idênticas, o CSV rastreável, a contagem de eventos sem identificação, a rejeição de filtros de consulta malformados e a rejeição de catálogo não associado ao estoque, sem baixar dependências nem conectar a banco. Dentro da extração:
 
 ```sh
 mkdir classes
