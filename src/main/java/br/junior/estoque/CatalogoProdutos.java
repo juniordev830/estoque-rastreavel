@@ -101,6 +101,14 @@ public final class CatalogoProdutos {
     static String validarTexto(String valor, String campo, int limite) {
         if (valor == null || valor.isBlank())
             throw new IllegalArgumentException(campo + " obrigatório");
+        validarCaracteresTexto(valor, campo);
+        var texto = valor.trim();
+        if (texto.length() > limite)
+            throw new IllegalArgumentException(campo + " excede o limite");
+        return texto;
+    }
+
+    private static void validarCaracteresTexto(String valor, String campo) {
         // Validate raw input before trim can hide controls at field boundaries.
         // codePoints preserves valid supplementary pairs and exposes isolated surrogates.
         if (valor.codePoints().anyMatch(c -> Character.isISOControl(c)
@@ -111,10 +119,14 @@ public final class CatalogoProdutos {
                 || (c >= 0x202A && c <= 0x202E)
                 || (c >= 0x2066 && c <= 0x2069)))
             throw new IllegalArgumentException(campo + " contém caracteres inválidos");
-        var texto = valor.trim();
-        if (texto.length() > limite)
-            throw new IllegalArgumentException(campo + " excede o limite");
-        return texto;
+    }
+
+    // Null, empty and plain spaces retain their original no-filter semantics;
+    // malformed input must not turn into an unfiltered query after trimming.
+    private static String validarFiltro(String valor, String campo) {
+        if (valor == null) return "";
+        validarCaracteresTexto(valor, campo);
+        return valor.trim();
     }
 
     static BigDecimal validarCusto(BigDecimal custo) {
@@ -185,8 +197,8 @@ public final class CatalogoProdutos {
 
     public synchronized List<Produto> listarProdutos(String termo, String categoria,
             Boolean ativo) {
-        var busca = termo == null ? "" : termo.trim();
-        var grupo = categoria == null ? "" : categoria.trim();
+        var busca = validarFiltro(termo, "Termo");
+        var grupo = validarFiltro(categoria, "Categoria");
         return produtos.values().stream()
                 .filter(p -> busca.isEmpty() || p.sku().contains(busca.toUpperCase(java.util.Locale.ROOT))
                         || p.nome().toLowerCase(java.util.Locale.ROOT)

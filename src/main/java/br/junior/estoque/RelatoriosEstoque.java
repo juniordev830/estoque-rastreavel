@@ -90,6 +90,40 @@ public final class RelatoriosEstoque {
         });
     }
 
+    /** Quantidades agregadas por unidade de medida, sem identificadores de produto. */
+    public record ResumoUnidade(CatalogoProdutos.Unidade unidade, long produtos,
+            long ativos, long fisico, long reservado, long disponivel) { }
+
+    /** Inclui produtos inativos e sem saldo; usa a visão imutável obtida em uma única leitura. */
+    public List<ResumoUnidade> resumoPorUnidade() {
+        var totais = new java.util.EnumMap<CatalogoProdutos.Unidade, long[]>(
+                CatalogoProdutos.Unidade.class);
+        for (var item : resumoPorProduto()) {
+            var total = totais.computeIfAbsent(item.unidade(), unidade -> new long[4]);
+            total[0] = Math.addExact(total[0], 1);
+            if (item.ativo()) total[1] = Math.addExact(total[1], 1);
+            total[2] = Math.addExact(total[2], item.fisico());
+            total[3] = Math.addExact(total[3], item.reservado());
+        }
+        return totais.entrySet().stream().map(entrada -> {
+            var total = entrada.getValue();
+            return new ResumoUnidade(entrada.getKey(), total[0], total[1],
+                    total[2], total[3], Math.subtractExact(total[2], total[3]));
+        }).toList();
+    }
+
+    /** Exportação agregada, sem nomes, SKUs, locais, custos ou referências. */
+    public String exportarResumoPorUnidadeCsv() {
+        var linhas = new StringBuilder("unidade;produtos;ativos;fisico;reservado;disponivel\n");
+        for (var item : resumoPorUnidade()) {
+            linhas.append(item.unidade()).append(';')
+                    .append(item.produtos()).append(';').append(item.ativos()).append(';')
+                    .append(item.fisico()).append(';').append(item.reservado()).append(';')
+                    .append(item.disponivel()).append('\n');
+        }
+        return linhas.toString();
+    }
+
     public List<Reposicao> sugestoesReposicao() {
         return lerConsistente(this::calcularSugestoesReposicao);
     }
@@ -112,6 +146,69 @@ public final class RelatoriosEstoque {
                     sugerido, produto.custoUnitario().multiply(BigDecimal.valueOf(sugerido))));
         }
         return List.copyOf(sugestoes);
+    }
+
+    /** Totais sugeridos por unidade de medida, sem identificadores ou valores monetários. */
+    public record ReposicaoUnidade(CatalogoProdutos.Unidade unidade, long produtos, long sugerido) { }
+
+    /** Utiliza as mesmas regras da reposição detalhada e uma única visão consistente. */
+    public List<ReposicaoUnidade> reposicaoPorUnidade() {
+        return lerConsistente(() -> {
+            var totais = new java.util.EnumMap<CatalogoProdutos.Unidade, long[]>(CatalogoProdutos.Unidade.class);
+            for (var item : calcularSugestoesReposicao()) {
+                var unidade = catalogo.obterProduto(item.sku()).unidade();
+                var total = totais.computeIfAbsent(unidade, chave -> new long[2]);
+                total[0] = Math.addExact(total[0], 1);
+                total[1] = Math.addExact(total[1], item.sugerido());
+            }
+            return totais.entrySet().stream().map(e ->
+                    new ReposicaoUnidade(e.getKey(), e.getValue()[0], e.getValue()[1])).toList();
+        });
+    }
+
+    public String exportarReposicaoPorUnidadeCsv() {
+        var linhas = new StringBuilder("unidade;produtos;sugerido\n");
+        for (var item : reposicaoPorUnidade()) {
+            linhas.append(item.unidade()).append(';').append(item.produtos()).append(';')
+                    .append(item.sugerido()).append('\n');
+        }
+        return linhas.toString();
+    }
+
+    /** Contagem de registros de reserva, sem misturar unidades de medida. */
+    public record ResumoReservas(long ativas, long atendidas, long canceladas) { }
+
+    /**
+     * Reconstrói a situação das reservas retidas até a referência inclusiva.
+     * Reservas criadas posteriormente são ignoradas; finalizações posteriores
+     * ainda eram ativas. Não reconstrói saldos históricos nem prevê operações.
+     */
+    public ResumoReservas resumoReservasEm(Instant referencia) {
+        Objects.requireNonNull(referencia, "Referência obrigatória");
+        // listarReservas captura uma lista imutável de registros imutáveis
+        // sob o monitor do estoque; o catálogo não é necessário nesta visão.
+        long ativas = 0, atendidas = 0, canceladas = 0;
+        for (var reserva : estoque.listarReservas(null)) {
+            if (reserva.criadaEm().isAfter(referencia)) continue;
+            if (reserva.finalizadaEm() == null || reserva.finalizadaEm().isAfter(referencia)) {
+                ativas++;
+            } else {
+                switch (reserva.estado()) {
+                    case ATIVA -> ativas++;
+                    case ATENDIDA -> atendidas++;
+                    case CANCELADA -> canceladas++;
+                }
+            }
+        }
+        return new ResumoReservas(ativas, atendidas, canceladas);
+    }
+
+    /** CSV agregado de reservas, incluindo estados com zero registros. */
+    public String exportarResumoReservasCsv(Instant referencia) {
+        var resumo = resumoReservasEm(referencia);
+        return "estado;reservas\nATIVA;" + resumo.ativas()
+                + "\nATENDIDA;" + resumo.atendidas()
+                + "\nCANCELADA;" + resumo.canceladas() + "\n";
     }
 
     public List<EstoqueLocalizado.Posicao> posicoesCriticas() {

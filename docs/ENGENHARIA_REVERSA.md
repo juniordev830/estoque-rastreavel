@@ -12,7 +12,7 @@ Movimentos, reservas e estoque por localização. EstoqueService mantém os movi
 
 | Caminho | Papel de leitura | Símbolos selecionados |
 | --- | --- | --- |
-| [src/main/java/br/junior/estoque/CatalogoProdutos.java](../src/main/java/br/junior/estoque/CatalogoProdutos.java) | Implementação | `CatalogoProdutos`, `Unidade`, `Produto`, `Fornecedor`, `AlteracaoCatalogo`, `prepararAuditoria`, `precisaRepor`, `quantidadeSugerida`, `validarCodigo` |
+| [src/main/java/br/junior/estoque/CatalogoProdutos.java](../src/main/java/br/junior/estoque/CatalogoProdutos.java) | Implementação | `CatalogoProdutos`, `Unidade`, `Produto`, `Fornecedor`, `AlteracaoCatalogo`, `prepararAuditoria`, `precisaRepor`, `quantidadeSugerida`, `validarCodigo`, `validarCaracteresTexto`, `validarFiltro` |
 | [src/main/java/br/junior/estoque/EstoqueLocalizado.java](../src/main/java/br/junior/estoque/EstoqueLocalizado.java) | Implementação | `EstoqueLocalizado`, `Local`, `Posicao`, `EstadoReserva`, `Reserva`, `TipoEvento`, `Evento`, `historicoReserva`, `Chave`, `exigirQuantidade` |
 | [src/main/java/br/junior/estoque/EstoqueService.java](../src/main/java/br/junior/estoque/EstoqueService.java) | Implementação | `EstoqueService`, `movimentar`, `registrarEntrada`, `registrarSaida`, `saldo`, `historico` |
 | [src/main/java/br/junior/estoque/LotesValidade.java](../src/main/java/br/junior/estoque/LotesValidade.java) | Implementação | `LotesValidade`, `Lote`, `ConsumoLote`, `Chave`, `vencido`, `venceAte`, `hoje`, `chave`, `receber` |
@@ -22,6 +22,9 @@ Movimentos, reservas e estoque por localização. EstoqueService mantém os movi
 
 Cada alteração no catálogo prepara a auditoria antes da mutação, evitando
 que uma falha de relógio deixe o estado alterado sem o evento correspondente.
+Os filtros de termo e categoria reutilizam a validação de caracteres do cadastro
+antes de remover espaços, evitando que controles sejam interpretados como filtros
+ausentes. Filtros nulos/vazios/espaços comuns permanecem opcionais.
 
 O relatório usa o catálogo associado ao estoque, não um cadastro paralelo
 com os mesmos SKUs. As consultas que cruzam essas estruturas mantêm a ordem
@@ -54,3 +57,11 @@ Arquivos para começar a leitura dos cenários de teste: [src/test/java/br/junio
 Os comandos e versões de runtime usados no CI ficam em [.github/workflows/ci.yml](../.github/workflows/ci.yml).
 
 [Voltar ao README](../README.md).
+
+### Agregação por unidade
+
+`resumoPorUnidade()` deriva da lista imutável de `resumoPorProduto()`, capturada sob os monitores do estoque e catálogo. A consolidação linear usa `EnumMap` e aritmética exata de `long`; a ordem é a da enumeração. As quantidades seguem a unidade atualmente cadastrada, sem conversão. A exportação é somente leitura e omite identificadores.
+
+A reposição por unidade usa as regras de reposição detalhada sob os mesmos monitores, consulta a unidade atual de cada SKU e consolida as sugestões com soma exata de long. O CSV agregado omite identificadores e custos e não executa pedidos.
+
+A situação histórica de reservas é calculada pela comparação inclusiva de criação e finalização com um Instant de referência, sobre uma única lista imutável de reservas retidas. O CSV apresenta apenas contagens por estado, sem somar quantidades de unidades distintas e sem modificar a trilha. Não reconstrói estoque histórico.

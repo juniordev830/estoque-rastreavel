@@ -3,8 +3,11 @@ import argparse
 import hashlib
 import os
 import stat
+import tempfile
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo
+
+MAX_SOURCE_BYTES = 2_000_000
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
@@ -38,10 +41,12 @@ def read_source(path):
             before = os.fstat(stream.fileno())
             if fingerprint(before) != fingerprint(original):
                 raise ValueError("candidate source changed during read")
-            data = stream.read()
+            if before.st_size > MAX_SOURCE_BYTES:
+                raise ValueError("candidate source exceeds size limit")
+            data = stream.read(MAX_SOURCE_BYTES + 1)
             after = os.fstat(stream.fileno())
             current = path.stat(follow_symlinks=False)
-            if (len(data) != before.st_size or fingerprint(before) != fingerprint(after)
+            if (len(data) > MAX_SOURCE_BYTES or len(data) != before.st_size or fingerprint(before) != fingerprint(after)
                     or fingerprint(after) != fingerprint(current) or path.resolve() != path):
                 raise ValueError("candidate source changed during read")
             return data
@@ -49,21 +54,54 @@ def read_source(path):
         raise ValueError("candidate source missing, unavailable or changed") from None
 
 
+def source_identity(path):
+    try:
+        if path.resolve() != path:
+            raise ValueError("candidate source missing or not regular")
+        info = path.stat(follow_symlinks=False)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("candidate source missing or not regular")
+        return fingerprint(info)
+    except OSError:
+        raise ValueError("candidate source missing, unavailable or changed") from None
+
+
 def build(output):
-    entries = {}
-    for name in FILES:
-        path = ROOT / name
-        entries[name] = read_source(path)
+    output = Path(output)
+    if os.path.lexists(output):
+        raise FileExistsError(output)
+    identities = {name: source_identity(ROOT / name) for name in FILES}
+    entries = {name: read_source(ROOT / name) for name in FILES}
+
+    def reconfirm():
+        if any(source_identity(ROOT / name) != value for name, value in identities.items()):
+            raise ValueError("candidate source changed during assembly")
+
+    reconfirm()
     entries["SHA256SUMS"] = "".join(
         f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in sorted(entries.items())
     ).encode("utf-8")
-    with ZipFile(output, "x") as archive:
-        for name, data in sorted(entries.items()):
-            info = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
-            info.create_system = 3
-            info.external_attr = 0o100644 << 16
-            archive.writestr(info, data)
-    return hashlib.sha256(output.read_bytes()).hexdigest()
+    fd, temp_name = tempfile.mkstemp(prefix=".candidate-", suffix=".zip", dir=output.parent)
+    temp = Path(temp_name)
+    try:
+        with os.fdopen(fd, "w+b") as stream:
+            with ZipFile(stream, "w") as archive:
+                for name, data in sorted(entries.items()):
+                    info = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+                    info.create_system = 3
+                    info.external_attr = 0o100644 << 16
+                    archive.writestr(info, data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        with ZipFile(temp) as archive:
+            if archive.testzip() is not None or archive.namelist() != sorted(entries):
+                raise ValueError("candidate archive validation failed")
+        digest = hashlib.sha256(temp.read_bytes()).hexdigest()
+        reconfirm()
+        os.link(temp, output)
+        return digest
+    finally:
+        temp.unlink(missing_ok=True)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

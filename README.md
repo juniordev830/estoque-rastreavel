@@ -32,6 +32,17 @@ conta registros, não unidades movimentadas. Uma transferência completa gera
 um registro de origem e outro de destino. A contagem é uma leitura pontual
 sem alteração do estoque; não substitui a trilha detalhada de auditoria.
 
+### Situação histórica das reservas
+
+Use `relatorios.resumoReservasEm(referencia)` ou
+`relatorios.exportarResumoReservasCsv(referencia)` para contar os registros
+de reserva ativos, atendidos e cancelados em um instante inclusivo. Reservas
+criadas depois da referência são excluídas; as finalizadas depois ainda eram
+ativas. O CSV tem apenas `estado;reservas`, inclusive estados com zero, sem
+SKU, local, referências, quantidades ou identificadores. É uma leitura
+imutável das reservas retidas em memória, não reconstrói o saldo histórico
+nem prevê operações futuras. Contagens pequenas não garantem anonimato.
+
 ## Arquitetura e fluxo de dados
 
 <!-- mapa-arquitetura: referencia-2026-12-17 -->
@@ -43,10 +54,10 @@ flowchart TD
             legado("Histórico independente<br/>EstoqueService.java")
             estoque("Posições e reservas<br/>EstoqueLocalizado.java")
             lotes("Consumo por validade e alertas UTC<br/>LotesValidade.java")
-            catalogo("Cadastro, texto validado e auditoria<br/>CatalogoProdutos.java")
+            catalogo("Cadastro, filtros/texto validados e auditoria<br/>CatalogoProdutos.java")
         end
         subgraph output["RELATÓRIOS"]
-            rel("Visão consistente, totais por SKU, contagem e CSV/Markdown validados<br/>RelatoriosEstoque.java")
+            rel("Visão consistente, totais por SKU/unidade, reposição agregada, situação histórica de reservas e CSV/Markdown validados<br/>RelatoriosEstoque.java")
         end
         subgraph storage["PERSISTÊNCIA OPCIONAL"]
             snapshot("Captura de posições<br/>SnapshotPosicaoOracle.java")
@@ -54,7 +65,7 @@ flowchart TD
         end
         subgraph distribuicao["DISTRIBUIÇÃO INTERNA"]
             fontes("Fontes e exemplos permitidos")
-            pacote("ZIP reproduzível e leitura verificada<br/>scripts/package_candidate.py")
+            pacote("ZIP reproduzível e publicação exclusiva<br/>scripts/package_candidate.py")
             fontes -->|"valida e coleta"| pacote
         end
         app -->|"registra movimentos"| legado
@@ -128,6 +139,15 @@ de reposição dos produtos ativos: o disponível desconta reservas, e o
 custo estimado multiplica a quantidade sugerida pelo custo cadastrado.
 A exportação não altera o estoque e retorna só o cabeçalho quando não há sugestões.
 
+Para compartilhar o planejamento de compras sem expor SKUs, nomes, locais,
+custos ou referências, use `relatorios.reposicaoPorUnidade()` ou
+`relatorios.exportarReposicaoPorUnidadeCsv()`. O resumo contém a unidade,
+a contagem de produtos ativos abaixo do mínimo e a quantidade total sugerida
+(em `long`), usando o disponível descontadas as reservas e o máximo de cada
+produto. Não mistura medidas diferentes, omite unidades sem sugestões, não
+realiza compras nem altera o estoque. Os totais podem revelar informações
+em grupos pequenos; não constituem anonimização.
+
 ### Resumo de quantidades por produto
 
 `relatorios.resumoPorProduto()` devolve uma lista imutável em ordem de SKU, com
@@ -145,6 +165,17 @@ for (var item : relatorios.resumoPorProduto()) {
 }
 ```
 
+### Resumo agregado por unidade de medida
+
+`relatorios.resumoPorUnidade()` e `relatorios.exportarResumoPorUnidadeCsv()`
+agrupam apenas produtos com a mesma unidade (UNIDADE, CAIXA, QUILOGRAMA,
+LITRO). Incluem produtos inativos e sem saldo, contam produtos e ativos
+separadamente e apresentam quantidades físicas, reservadas e disponíveis.
+A leitura é consistente e não altera o estoque. O CSV não contém SKU, nomes,
+locais, custos ou referências; em grupos pequenos os totais ainda podem
+permitir inferências. Não converte caixas, litros ou quilogramas entre si.
+Sem produtos, o CSV contém apenas o cabeçalho.
+
 ## Regras e segurança
 
 - Quantidades devem ser positivas; saldos não podem ficar negativos.
@@ -154,6 +185,13 @@ for (var item : relatorios.resumoPorProduto()) {
   recusam controles explícitos de direção bidirecional (U+061C, U+200E/U+200F,
   U+202A–U+202E e U+2066–U+2069), que podem reorganizar visualmente células
   em relatórios. Acentos, letras RTL comuns e emojis com ZWJ são preservados; a recusa não grava saldo, histórico ou auditoria.
+- A consulta `catalogo.listarProdutos(termo, categoria, ativo)` valida os caracteres
+  dos filtros antes de remover espaços: controles, separadores de linha/parágrafo,
+  controles bidirecionais e UTF-16 malformado falham, inclusive quando um controle
+  sozinho seria reduzido a uma consulta geral. `null`, texto vazio e somente
+  espaços comuns continuam sem filtro; buscas parciais e categorias sem distinguir
+  maiúsculas/minúsculas mantêm a compatibilidade. A consulta não altera o catálogo
+  e essa validação não constitui autorização de acesso.
 - Os códigos de SKU, fornecedor, local e lote têm no máximo 50 unidades UTF-16,
   inclusive após a normalização em maiúsculas. Expansões Unicode que excedem
   esse limite são recusadas antes do cadastro, evitando códigos inacessíveis
@@ -279,7 +317,8 @@ modificar nomes ou dados originais. Use um renderizador seguro; isso não
 constitui sanitização de HTML renderizado. Consulte o
 [guia do candidato 0.1.0](docs/CANDIDATO.md) para gerar ZIP de fontes
 reproduzível, testar o consumidor extraído e medir relatórios sem Oracle.
-O empacotador recusa links físicos múltiplos e mudanças detectadas nos
-arquivos durante a leitura, sem gerar ZIP nessa condição. Use diretórios
-de trabalho confiáveis; não se trata de um snapshot atômico.
+O empacotador recusa links físicos múltiplos, fontes acima de 2 MB e mudanças
+detectáveis no conjunto durante a montagem. Valida o ZIP temporário antes
+da publicação exclusiva, sem sobrescrever arquivos existentes. Use diretórios
+de trabalho confiáveis e destino com suporte a hardlinks; não é snapshot atômico.
 A licença autoral permanece indefinida; não é distribuição comercial.
